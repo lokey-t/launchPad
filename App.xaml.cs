@@ -1,4 +1,4 @@
-﻿using System.Windows;
+using System.Windows;
 using System.Windows.Threading;
 using LaunchPad.Models;
 using LaunchPad.Services;
@@ -80,7 +80,7 @@ public partial class App : Application
         catch (Exception ex) { System.Diagnostics.Trace.WriteLine("备份文件关联注册失败：" + ex.Message); }
         _ = Task.Run(() => BackupFileAssociation.Listen(path => Dispatcher.BeginInvoke(new Action(() => OpenAssociatedFile(path))), _backupCancellation.Token, () => Dispatcher.BeginInvoke(new Action(ShowMain)), () => Dispatcher.BeginInvoke(new Action(() => { if (ConfigService.Save(Config)) ExitApp(); }))));
         _backupTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(3) };
-        _backupTimer.Tick += (_, _) => BackupService.CheckExternalChanges(Config);
+        _backupTimer.Tick += (_, _) => BackupService.ScheduleAutomatic(Config);
         _backupTimer.Start();
 
         if(Config.OnboardingPending)
@@ -239,6 +239,7 @@ public partial class App : Application
     private void SetupHotkey()
     {
         _hotkey = new HotkeyService();
+        Plugins.PluginService.Current.Changed += PluginsChanged;
         _hotkey.Pressed += () => Dispatcher.Invoke(ToggleMain);
         HotkeyOk = _hotkey.Register(Config.HotkeyModifiers, Config.HotkeyKey);
         RegisterCategoryHotkeys();
@@ -279,18 +280,20 @@ public partial class App : Application
             if (ok) _categoryHotkeyIds.Add(id);
             idx++;
         }
+        RegisterPluginHotkeys();
     }
 
     /// <summary>设置页修改快捷键后重新注册（主热键 + 分类热键）。</summary>
     public bool ReRegisterHotkey()
     {
+        _hotkeysSuspended=false;
         HotkeyOk = _hotkey.Register(Config.HotkeyModifiers, Config.HotkeyKey);
         RegisterCategoryHotkeys();
         return HotkeyOk;
     }
 
     /// <summary>临时注销所有全局热键（打开快捷键捕获弹窗时调用，避免捕获过程中触发热键）。</summary>
-    public void SuspendHotkeys() => _hotkey.UnregisterAll();
+    public void SuspendHotkeys() { _hotkeysSuspended=true;_hotkey?.UnregisterAll(); }
 
     // ---------- 托盘 ----------
 
@@ -333,6 +336,10 @@ public partial class App : Application
         _settingsWindow?.RefreshMaterial();
     }
 
+    public void RefreshCategoryPage()=>_mainWindow?.RefreshCategoryPage(true);
+    public void RefreshPluginDock() => _mainWindow?.RefreshPluginDock();
+    public void OpenPluginSettings() { OpenSettings(); _settingsWindow.OpenPluginPage(); }
+
     public void RefreshMainTheme() => _mainWindow?.RefreshTheme();
 
     private static bool IsSystemDark()
@@ -351,6 +358,7 @@ public partial class App : Application
 
     protected override void OnExit(ExitEventArgs e)
     {
+        if(_hotkey!=null)Plugins.PluginService.Current.Changed -= PluginsChanged;
         Plugins.PluginService.StopIfStarted();
         _backupTimer?.Stop();
         _trayMenuHost?.Close();

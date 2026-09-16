@@ -378,7 +378,7 @@ Section "Install"
   SetOutPath "$PLUGINSDIR\payload"
   File /r "${PAYLOAD}\*"
   DetailPrint "$(Installing)"
-  nsExec::ExecToStack '"$PLUGINSDIR\payload\LaunchPad.Setup.Worker.exe" "$INSTDIR" "$PLUGINSDIR\status.txt" "$DesktopChoice" "$TestMode"'
+  nsExec::ExecToStack '"$PLUGINSDIR\payload\runtime\LaunchPad.Setup.Worker.exe" "$INSTDIR" "$PLUGINSDIR\status.txt" "$DesktopChoice" "$TestMode"'
   Pop $0
   Pop $1
   StrCpy $Status ""

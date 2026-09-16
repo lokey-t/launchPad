@@ -47,14 +47,16 @@ static class Program
         Assert(action.Content.ToString() is "立即更新" or "Update now","existing installation automatically changes action to update");Capture("update");
         window.Close();app.Shutdown();Console.WriteLine("SETUP UI VERIFIED without installing or registering anything.");
     }
+    static string AppAssembly(string application) => File.Exists(Path.Combine(application,"runtime","LaunchPad.dll"))
+        ? Path.Combine(application,"runtime","LaunchPad.dll") : Path.Combine(application,"LaunchPad.dll");
     static async Task Run(string application)
     {
         string root=Path.Combine(Path.GetTempPath(),"LaunchPad-SetupTest-"+Guid.NewGuid().ToString("N"));Directory.CreateDirectory(root);
         string target=Path.Combine(root,"安装目录 with spaces");
-        byte[] exe=File.ReadAllBytes(Path.Combine(application,"LaunchPad.exe")),dll=File.ReadAllBytes(Path.Combine(application,"LaunchPad.dll"));
+        byte[] exe=File.ReadAllBytes(Path.Combine(application,"LaunchPad.exe")),dll=File.ReadAllBytes(AppAssembly(application));
         var data=new Dictionary<string,byte[]>{{"LaunchPad.exe",exe},{"LaunchPad.dll",dll},{"coreclr.dll",Encoding.UTF8.GetBytes("fixture runtime")},{"new.dll",Encoding.UTF8.GetBytes("new file")}};
         byte[] Zip(){using var mem=new MemoryStream();using(var zip=new ZipArchive(mem,ZipArchiveMode.Create,true))foreach(var pair in data){using var file=zip.CreateEntry(pair.Key).Open();file.Write(pair.Value);}return mem.ToArray();}
-        var archive=Zip();var manifest=new PayloadManifest{Format=1,Version=AssemblyName.GetAssemblyName(Path.Combine(application,"LaunchPad.dll")).Version.ToString(),Runtime="win-"+RuntimeInformation.ProcessArchitecture.ToString().ToLowerInvariant(),Sha256=Hash(archive),Files=data.Select(p=>new PayloadFile{Path=p.Key,Size=p.Value.Length,Sha256=Hash(p.Value)}).ToList()};
+        var archive=Zip();var manifest=new PayloadManifest{Format=1,Version=AssemblyName.GetAssemblyName(AppAssembly(application)).Version.ToString(),Runtime="win-"+RuntimeInformation.ProcessArchitecture.ToString().ToLowerInvariant(),Sha256=Hash(archive),Files=data.Select(p=>new PayloadFile{Path=p.Key,Size=p.Value.Length,Sha256=Hash(p.Value)}).ToList()};
         Task Install(CancellationToken token=default,Func<string,CancellationToken,Task> close=null)=>InstallEngine.InstallAsync(target,manifest,()=>new MemoryStream(archive),null,token,close??((_,_)=>Task.CompletedTask));
         await Install();Assert(File.Exists(Path.Combine(target,"LaunchPad.exe")),"fresh installation to a custom Unicode directory");
         Assert(InstallationDiscovery.IsInstallation(target),"legacy executable detection");
@@ -84,6 +86,12 @@ static class Program
         File.WriteAllText(Path.Combine(raw,"coreclr.dll"),"corrupt");bool closed=false;rejected=false;
         try{await InstallEngine.InstallAsync(target,manifest,null,null,CancellationToken.None,(_,_)=>{closed=true;return Task.CompletedTask;},raw);}catch(IOException){rejected=true;}
         Assert(rejected&&!closed,"corrupted NSIS payload rejected before closing old application");
+        var nestedData=new Dictionary<string,byte[]>{{"LaunchPad.exe",exe},{"runtime/LaunchPad.dll",dll},{"runtime/coreclr.dll",data["coreclr.dll"]}};
+        string nested=Path.Combine(root,"organized-source");
+        foreach(var pair in nestedData) { string path=Path.Combine(nested,pair.Key); Directory.CreateDirectory(Path.GetDirectoryName(path)); File.WriteAllBytes(path,pair.Value); }
+        manifest.Files=nestedData.Select(p=>new PayloadFile{Path=p.Key,Size=p.Value.Length,Sha256=Hash(p.Value)}).ToList();
+        await InstallEngine.InstallAsync(target,manifest,null,null,CancellationToken.None,(_,_)=>Task.CompletedTask,nested);
+        Assert(Hash(File.ReadAllBytes(Path.Combine(target,"runtime/LaunchPad.dll")))==Hash(dll),"flat installation upgrades to nested runtime payload");
         Console.WriteLine("SETUP TESTS PASSED: "+root);
     }
 }

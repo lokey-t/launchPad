@@ -1,4 +1,4 @@
-﻿using System.IO;
+using System.IO;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
@@ -101,7 +101,7 @@ public sealed partial class ThemeCenterWindow : Window
         left.Children.Add(_materialOptions);
         _materialHint.SetResourceReference(TextBlock.ForegroundProperty,"TextSecondaryBrush"); left.Children.Add(_materialHint);
         left.Children.Add(Label(AppLanguage.T("图标外观"),15));
-        left.Children.Add(Button(AppLanguage.T("设置图标底色与边框…"),()=> { var profile=Category==null?_draft.Copy():ThemeService.Resolve(_app.Config,new AppCategory { ThemeOverride=_draft }); if(IconAppearanceEditor.Show(this,profile)) { _draft.OverrideIcons=true; _draft.IconBackground=profile.IconBackground; _draft.IconOpacity=profile.IconOpacity; _draft.IconBorderMode=profile.IconBorderMode; _draft.IconBorderColor=profile.IconBorderColor; _draft.IconBorderWidth=profile.IconBorderWidth; _draft.IconShadowDirection=profile.IconShadowDirection; _draft.IconShadowDepth=profile.IconShadowDepth; _draft.IconShadowStrength=profile.IconShadowStrength; RefreshPreview(); } }));
+        left.Children.Add(Button(AppLanguage.T("设置图标底色与边框…"),()=> { var profile=Category==null?_draft.Copy():ThemeService.Resolve(_app.Config,new AppCategory { ThemeOverride=_draft }); if(IconAppearanceEditor.Show(this,profile)) { _draft.OverrideIcons=true; _draft.IconBackground=profile.IconBackground; _draft.IconOpacity=profile.IconOpacity; _draft.IconBorderMode=profile.IconBorderMode; _draft.IconBorderColor=profile.IconBorderColor; _draft.IconBorderWidth=profile.IconBorderWidth; _draft.IconShadowDirection=profile.IconShadowDirection; _draft.IconShadowDepth=profile.IconShadowDepth; _draft.IconShadowStrength=profile.IconShadowStrength;_draft.IconEffects=profile.Copy().IconEffects; _draft.IconFallbackMode=profile.IconFallbackMode; RefreshPreview(); } }));
         left.Children.Add(Label(AppLanguage.T("编辑配色"),15)); left.Children.Add(_base);
         foreach (var (key,title) in new[] { ("Surface",AppLanguage.T("面板底色")),("Text",AppLanguage.T("文字颜色")),("Accent",AppLanguage.T("强调色")) })
         {
@@ -115,12 +115,34 @@ public sealed partial class ThemeCenterWindow : Window
         var demo = new StackPanel { Margin = new Thickness(20), VerticalAlignment = VerticalAlignment.Center };
         var demoTitle = new TextBlock { Text = AppLanguage.T("启动台   ·   我的分类"), FontSize = 15, FontWeight = FontWeights.SemiBold, Margin = new Thickness(0,0,0,14) }; demoTitle.SetResourceReference(TextBlock.ForegroundProperty,"TextPrimaryBrush"); demo.Children.Add(demoTitle);
         var icons = new UniformGridCompat();
-        foreach (string name in new[] { AppLanguage.T("工作"), AppLanguage.T("文件"), AppLanguage.T("照片"), AppLanguage.T("音乐") })
+        var names = new[] { AppLanguage.T("工作"), AppLanguage.T("文件"), AppLanguage.T("照片"), AppLanguage.T("音乐") };
+        var assets = new[] { "document", "photo", "music" };
+        for (int index = 0; index < names.Length; index++)
         {
             var tile = new StackPanel { Margin = new Thickness(5) };
-            var glyph = new IconSurface { Width = 42, Height = 42, CornerRadius = new CornerRadius(11), BorderThickness=new Thickness(1), Child = new TextBlock { Text = "◇", FontSize = 25, HorizontalAlignment = HorizontalAlignment.Center } };
- tile.Children.Add(glyph);
-            var text = new TextBlock { Text = name, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0,6,0,0) }; text.SetResourceReference(TextBlock.ForegroundProperty,"TextSecondaryBrush"); tile.Children.Add(text); icons.Children.Add(tile);
+            var glyph = new IconSurface { Width = 48, Height = 48, CornerRadius = new CornerRadius(12) };
+            if (index == 0)
+            {
+                var contents = new Grid { Margin = new Thickness(4) };
+                contents.ColumnDefinitions.Add(new ColumnDefinition());
+                contents.ColumnDefinitions.Add(new ColumnDefinition());
+                contents.RowDefinitions.Add(new RowDefinition());
+                contents.RowDefinitions.Add(new RowDefinition());
+                for (int file = 0; file < 2; file++)
+                {
+                    var thumbnail = ThemePreviewIcons.Create(assets[file], 19);
+                    Grid.SetColumn(thumbnail, file); contents.Children.Add(thumbnail);
+                }
+                var folder = new Border { CornerRadius = new CornerRadius(11), BorderThickness = new Thickness(1), Child = contents };
+                folder.SetResourceReference(Border.BackgroundProperty, "SubPanelBgBrush");
+                folder.SetResourceReference(Border.BorderBrushProperty, "BorderBrush");
+                glyph.Child = folder;
+            }
+            else glyph.Child = ThemePreviewIcons.Create(assets[index - 1], 46);
+            tile.Children.Add(glyph);
+            var text = new TextBlock { Text = names[index], HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0,6,0,0) };
+            text.SetResourceReference(TextBlock.ForegroundProperty,"TextSecondaryBrush");
+            tile.Children.Add(text); icons.Children.Add(tile);
         }
         demo.Children.Add(icons); previewGrid.Children.Add(demo); _previewCard.Child = previewGrid;
         _backgroundSection.Children.Add(_background); _backgroundSection.Children.Add(Label(AppLanguage.T("背景素材"),15));
@@ -186,7 +208,7 @@ public sealed partial class ThemeCenterWindow : Window
         {
             if (_allowClose) return;
             e.Cancel=true; if (_closing) return; _closing=true;
-            MotionService.Hide(this,app.Config,()=> { _allowClose=true; Close(); });
+            MotionService.Hide(this,app.Config,()=> Dispatcher.BeginInvoke(new Action(()=> { _allowClose=true; Close(); })));
         };
         Closed += (_,_)=>_preview.Dispose();
     }
@@ -289,7 +311,7 @@ public sealed partial class ThemeCenterWindow : Window
         if (_draft==null) return;
         var category=Category==null?null:new AppCategory { ThemeOverride=_draft };
         var effective=category==null?_draft:ThemeService.Resolve(_app.Config,category);
-        string paletteKey=$"{effective.BaseTheme}|{effective.Surface}|{effective.Text}|{effective.Accent}|{effective.Material}|{effective.IconBackground}|{effective.IconOpacity}|{effective.IconBorderMode}|{effective.IconBorderColor}|{effective.IconBorderWidth}|{effective.IconShadowDirection}|{effective.IconShadowDepth}|{effective.IconShadowStrength}";
+        string paletteKey=$"{effective.BaseTheme}|{effective.Surface}|{effective.Text}|{effective.Accent}|{effective.Material}|{effective.IconBackground}|{effective.IconOpacity}|{effective.IconBorderMode}|{effective.IconBorderColor}|{effective.IconBorderWidth}|{effective.IconShadowDirection}|{effective.IconShadowDepth}|{effective.IconShadowStrength}|{System.Text.Json.JsonSerializer.Serialize(effective.IconEffects)}";
         if(paletteKey!=_previewPaletteKey)
         {
             ThemeService.Apply(Resources,effective,0);

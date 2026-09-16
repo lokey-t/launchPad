@@ -74,6 +74,7 @@ public partial class SettingsWindow : Window
         HideAfterLaunchToggle.IsChecked = c.HideAfterLaunch;
         HideOnFocusLostToggle.IsChecked = c.HideOnFocusLost;
 
+        RefreshPluginHotkeys();
         HotkeyInput.Text = MainWindow.FormatHotkey(c.HotkeyModifiers, c.HotkeyKey);
         HotkeyStatus.Text = AppLanguage.T("点击“修改”后按下新的组合键（如 Ctrl + Alt + Q）");
 
@@ -119,6 +120,7 @@ public partial class SettingsWindow : Window
 
     private void RefreshCategoryList()
     {
+        RefreshCategoryPageOption();
         var selectedHotkey=HotkeyCategoryList.SelectedItem;
         HotkeyCategoryList.ItemsSource=null;
         HotkeyCategoryList.ItemsSource=_app.Config.Categories;
@@ -258,8 +260,7 @@ public partial class SettingsWindow : Window
             var background = _app.Config.GlobalTheme;
             _app.Config.GlobalTheme = null;
             var palette = ThemeService.Global(_app.Config);
-            if (background != null) palette.Extra = background.Extra;
-            if (background != null) { palette.BackgroundPath=background.BackgroundPath; palette.BackgroundDim=background.BackgroundDim; palette.Material=background.Material; palette.GlassOpacity=background.GlassOpacity; palette.GlassBlurStrength=background.GlassBlurStrength; palette.GlassColorDepth=background.GlassColorDepth; palette.IconBackground=background.IconBackground; palette.IconOpacity=background.IconOpacity; palette.IconBorderMode=background.IconBorderMode; palette.IconBorderColor=background.IconBorderColor; palette.IconBorderWidth=background.IconBorderWidth; palette.IconShadowDirection=background.IconShadowDirection; _app.Config.GlobalTheme=palette; }
+            if (background != null) _app.Config.GlobalTheme = ThemePluginCompatibility.ChangePalette(background, palette);
             _app.ApplyTheme(t);
             _app.RefreshMainTheme();
         }
@@ -347,6 +348,7 @@ public partial class SettingsWindow : Window
                 return;
             }
 
+            if(PluginHotkeyConflict(mods,key))return;
             var oldMods = _app.Config.HotkeyModifiers;
             var oldKey = _app.Config.HotkeyKey;
             _app.Config.HotkeyModifiers = mods;
@@ -425,6 +427,7 @@ public partial class SettingsWindow : Window
         var cat = CategoryList.SelectedItem as AppCategory;
         var has = cat != null;
         RenameCatBtn.IsEnabled = has;
+        if(CategoryPageBtn!=null)CategoryPageBtn.IsEnabled=has;
         DeleteCatBtn.IsEnabled = has;
     }
 
@@ -515,6 +518,7 @@ public partial class SettingsWindow : Window
             return;
         }
 
+        if(PluginHotkeyConflict(mods,key))return;
         cat.HotkeyModifiers = mods;
         cat.HotkeyKey = key;
         AddCatHotkeyBtn.Content = "修改快捷键";

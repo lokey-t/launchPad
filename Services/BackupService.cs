@@ -1,4 +1,4 @@
-﻿using System.IO;
+using System.IO;
 using System.IO.Compression;
 using System.Security.Cryptography;
 using System.Text;
@@ -21,31 +21,69 @@ public sealed class BackupPoint
 /// <summary>Portable ZIP envelope; app versions do not gate configuration import.</summary>
 public static class BackupService
 {
+    private static readonly object IoGate = new();
+    private static readonly object QueueGate = new();
+    private static Task _background = Task.CompletedTask;
+    private static LauncherConfig _queued;
+    public static Task DrainAsync() { lock (QueueGate) return _background; }
+    public static async void ScheduleAutomatic(LauncherConfig config)
+    {
+        if (Suspended || config == null) return;
+        if (!config.AutoBackup) { CheckAutomatic(config); return; }
+        try { await PluginPageStorage.CaptureAsync(); }
+        catch (Exception ex) { LastError = AppLanguage.T("自动备份失败：") + ex.Message; return; }
+        if (Suspended) return;
+        var copy = ConfigService.Deserialize(ConfigService.Serialize(config));
+        lock (QueueGate)
+        {
+            _queued = copy;
+            if (!_background.IsCompleted) return;
+            _background = Task.Run(() =>
+            {
+                while (true)
+                {
+                    LauncherConfig next;
+                    lock (QueueGate) { next = _queued; _queued = null; if (next == null) { _background = Task.CompletedTask; return; } }
+                    if (!Suspended) CheckExternalChanges(next);
+                }
+            });
+        }
+    }
+    public static void OnConfigSaved(LauncherConfig config)
+    {
+        if (System.Windows.Application.Current is App app && app.Config != null) ScheduleAutomatic(config);
+        else CheckAutomatic(config);
+    }
     private static string Root => Path.Combine(Path.GetDirectoryName(ConfigService.ConfigPath), "Backups");
     private static readonly JsonSerializerOptions Options = new() { WriteIndented = true, PropertyNameCaseInsensitive = true };
     private const long MaxExpandedSize = 512L * 1024 * 1024;
     public static string LastError { get; private set; }
     private static string _lastFingerprint;
     private static string _externalSignature;
+    public static bool Suspended { get; set; }
     public static event Action Changed;
     private static string ArchivePath(BackupPoint point) => Path.Combine(Root, point.Id + ".qdtbackup");
     private static string InfoPath(BackupPoint point) => Path.Combine(Root, point.Id + ".json");
 
     public static List<BackupPoint> List()
     {
-        Directory.CreateDirectory(Root);
-        var result = new List<BackupPoint>();
-        foreach (var path in Directory.EnumerateFiles(Root, "*.json"))
+        lock (IoGate)
         {
-            try
+            Directory.CreateDirectory(Root);
+            var result = new List<BackupPoint>();
+            foreach (var path in Directory.EnumerateFiles(Root, "*.json"))
             {
-                var point = JsonSerializer.Deserialize<BackupPoint>(File.ReadAllText(path), Options);
-                if (point != null && Guid.TryParseExact(point.Id, "N", out _) &&
-                    Path.GetFileNameWithoutExtension(path) == point.Id && File.Exists(ArchivePath(point))) result.Add(point);
+                try
+                {
+                    var point = JsonSerializer.Deserialize<BackupPoint>(File.ReadAllText(path), Options);
+                    if (point != null && Guid.TryParseExact(point.Id, "N", out _) &&
+                        Path.GetFileNameWithoutExtension(path) == point.Id && File.Exists(ArchivePath(point))) result.Add(point);
+                }
+                catch (JsonException) { /* An interrupted metadata write must not hide other points. */ }
             }
-            catch (JsonException) { /* An interrupted metadata write must not hide other points. */ }
+            return result.OrderByDescending(p => p.CreatedUtc).ToList();
+
         }
-        return result.OrderByDescending(p => p.CreatedUtc).ToList();
     }
 
     private static void WriteInfo(BackupPoint point)
@@ -57,21 +95,29 @@ public static class BackupService
 
     public static void Update(BackupPoint point, string name, bool saved)
     {
-        point.Name = name;
-        point.Saved = saved;
-        WriteInfo(point);
-        Changed?.Invoke();
+        lock (IoGate)
+        {
+            point.Name = name;
+            point.Saved = saved;
+            WriteInfo(point);
+            Changed?.Invoke();
+
+        }
     }
 
     public static void Delete(BackupPoint point)
     {
-        File.Delete(ArchivePath(point));
-        File.Delete(InfoPath(point));
-        Changed?.Invoke();
+        lock (IoGate)
+        {
+            File.Delete(ArchivePath(point));
+            File.Delete(InfoPath(point));
+            Changed?.Invoke();
+
+        }
     }
 
     // Snapshot a referenced file's bytes, not just its path: replacing a background is a change too.
-    private static (JsonObject Config, Dictionary<string, byte[]> Assets, string Fingerprint) Capture(LauncherConfig config)
+    private static (JsonObject Config, Dictionary<string, byte[]> Assets, Dictionary<string, byte[]> Plugins, string Fingerprint) Capture(LauncherConfig config)
     {
         var node = JsonNode.Parse(ConfigService.Serialize(config)).AsObject();
         var assets = new Dictionary<string, byte[]>();
@@ -89,7 +135,8 @@ public static class BackupService
             return "qdtasset:" + key;
         });
         var fingerprint = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(node.ToJsonString())));
-        return (node, assets, fingerprint);
+        var plugins = PluginBackupStorage.Capture();
+        return (node, assets, plugins, fingerprint + PluginBackupStorage.Fingerprint(plugins));
     }
 
     private static void VisitAssets(JsonNode node, Func<string, string> transform)
@@ -109,98 +156,122 @@ public static class BackupService
 
     public static BackupPoint Create(LauncherConfig config, string name, bool saved = true)
     {
-        var snapshot = Capture(config);
-        return WriteSnapshot(snapshot.Config, snapshot.Assets, name, saved);
+        lock (IoGate)
+        {
+            var snapshot = Capture(config);
+            return WriteSnapshot(snapshot.Config, snapshot.Assets, snapshot.Plugins, name, saved);
+
+        }
     }
 
-    private static BackupPoint WriteSnapshot(JsonObject config, Dictionary<string, byte[]> assets, string name, bool saved)
+    private static BackupPoint WriteSnapshot(JsonObject config, Dictionary<string, byte[]> assets, Dictionary<string, byte[]> plugins, string name, bool saved)
     {
-        Directory.CreateDirectory(Root);
-        var point = new BackupPoint { Name = name, Saved = saved,
-            Version = typeof(BackupService).Assembly.GetName().Version?.ToString() ?? "unknown" };
-        var temp = ArchivePath(point) + ".tmp";
-        try
+        lock (IoGate)
         {
-            using (var archive = ZipFile.Open(temp, ZipArchiveMode.Create))
+            Directory.CreateDirectory(Root);
+            var point = new BackupPoint { Name = name, Saved = saved,
+                Version = typeof(BackupService).Assembly.GetName().Version?.ToString() ?? "unknown" };
+            var temp = ArchivePath(point) + ".tmp";
+            try
             {
-                using (var writer = new StreamWriter(archive.CreateEntry("manifest.json").Open()))
-                    writer.Write(JsonSerializer.Serialize(new { Format = "LaunchPad.Backup", FormatVersion = 1, point.Version, point.CreatedUtc }, Options));
-                using (var writer = new StreamWriter(archive.CreateEntry("config.json").Open())) writer.Write(config.ToJsonString(Options));
-                foreach (var asset in assets)
+                using (var archive = ZipFile.Open(temp, ZipArchiveMode.Create))
                 {
-                    using var stream = archive.CreateEntry(asset.Key, CompressionLevel.Optimal).Open();
-                    stream.Write(asset.Value);
+                    using (var writer = new StreamWriter(archive.CreateEntry("manifest.json").Open()))
+                        writer.Write(JsonSerializer.Serialize(new { Format = "LaunchPad.Backup", FormatVersion = 2, PluginSnapshotVersion = 1, point.Version, point.CreatedUtc }, Options));
+                    using (var writer = new StreamWriter(archive.CreateEntry("config.json").Open())) writer.Write(config.ToJsonString(Options));
+                    foreach (var plugin in plugins)
+                    {
+                        using var stream = archive.CreateEntry("plugins/" + plugin.Key, CompressionLevel.Optimal).Open();
+                        stream.Write(plugin.Value);
+                    }
+                    foreach (var asset in assets)
+                    {
+                        using var stream = archive.CreateEntry(asset.Key, CompressionLevel.Optimal).Open();
+                        stream.Write(asset.Value);
+                    }
                 }
+                File.Move(temp, ArchivePath(point));
+                WriteInfo(point);
             }
-            File.Move(temp, ArchivePath(point));
-            WriteInfo(point);
+            finally { if (File.Exists(temp)) File.Delete(temp); }
+            Changed?.Invoke();
+            return point;
+
         }
-        finally { if (File.Exists(temp)) File.Delete(temp); }
-        Changed?.Invoke();
-        return point;
     }
 
     public static void CheckAutomatic(LauncherConfig config)
     {
-        if (!config.AutoBackup) { _lastFingerprint = null; return; }
-        try
+        lock (IoGate)
         {
-            var snapshot = Capture(config);
-            if (snapshot.Fingerprint == _lastFingerprint) { LastError = null; return; }
-            if (_lastFingerprint == null && List().FirstOrDefault(p => !p.Saved) is BackupPoint latest)
+            if (Suspended) return;
+            if (!config.AutoBackup) { _lastFingerprint = null; return; }
+            try
             {
-                try
+                var snapshot = Capture(config);
+                if (snapshot.Fingerprint == _lastFingerprint) { LastError = null; return; }
+                if (_lastFingerprint == null && List().FirstOrDefault(p => !p.Saved) is BackupPoint latest)
                 {
-                    var previous = Read(ArchivePath(latest));
-                    if (JsonNode.DeepEquals(previous.Config, snapshot.Config))
+                    try
                     {
-                        _lastFingerprint = snapshot.Fingerprint;
-                        LastError = null;
-                        return;
+                        var previous = Read(ArchivePath(latest));
+                        if (JsonNode.DeepEquals(previous.Config, snapshot.Config) && previous.Plugins != null && PluginBackupStorage.Fingerprint(previous.Plugins) == PluginBackupStorage.Fingerprint(snapshot.Plugins))
+                        {
+                            _lastFingerprint = snapshot.Fingerprint;
+                            LastError = null;
+                            return;
+                        }
                     }
+                    catch (InvalidDataException) { /* A damaged old point must not block new backups. */ }
+                    catch (JsonException) { }
                 }
-                catch (InvalidDataException) { /* A damaged old point must not block new backups. */ }
-                catch (JsonException) { }
+                WriteSnapshot(snapshot.Config, snapshot.Assets, snapshot.Plugins, "自动备份", false);
+                foreach (var old in List().Where(p => !p.Saved).Skip(30).ToList()) Delete(old);
+                _lastFingerprint = snapshot.Fingerprint;
+                LastError = null;
             }
-            WriteSnapshot(snapshot.Config, snapshot.Assets, "自动备份", false);
-            foreach (var old in List().Where(p => !p.Saved).Skip(30).ToList()) Delete(old);
-            _lastFingerprint = snapshot.Fingerprint;
-            LastError = null;
+            catch (Exception ex) { LastError = "自动备份失败：" + ex.Message; }
+            Changed?.Invoke();
+
         }
-        catch (Exception ex) { LastError = "自动备份失败：" + ex.Message; }
-        Changed?.Invoke();
     }
 
     public static void CheckExternalChanges(LauncherConfig config)
     {
-        if (!config.AutoBackup) { _externalSignature = null; return; }
-        try
+        lock (IoGate)
         {
-            var node = JsonNode.Parse(ConfigService.Serialize(config));
-            var signature = new StringBuilder();
-            VisitAssets(node, path =>
+            if (Suspended) return;
+            if (!config.AutoBackup) { _externalSignature = null; return; }
+            try
             {
-                if (!string.IsNullOrWhiteSpace(path))
+                var node = JsonNode.Parse(ConfigService.Serialize(config));
+                var signature = new StringBuilder(node.ToJsonString());
+                VisitAssets(node, path =>
                 {
-                    var file = new FileInfo(path);
-                    signature.Append(path).Append(file.Exists ? file.LastWriteTimeUtc.Ticks : 0).Append(file.Exists ? file.Length : 0);
-                }
-                return path;
-            });
-            var value = signature.ToString();
-            if (_externalSignature == value) return;
-            CheckAutomatic(config);
-            if (LastError == null) _externalSignature = value;
+                    if (!string.IsNullOrWhiteSpace(path))
+                    {
+                        var file = new FileInfo(path);
+                        signature.Append(path).Append(file.Exists ? file.LastWriteTimeUtc.Ticks : 0).Append(file.Exists ? file.Length : 0);
+                    }
+                    return path;
+                });
+                signature.Append(PluginBackupStorage.Signature());
+                var value = signature.ToString();
+                if (_externalSignature == value) return;
+                CheckAutomatic(config);
+                if (LastError == null) _externalSignature = value;
+            }
+            catch (Exception ex) { LastError = "自动备份失败：" + ex.Message; }
+
         }
-        catch (Exception ex) { LastError = "自动备份失败：" + ex.Message; }
     }
 
     public static void Export(BackupPoint point, string destination) => File.Copy(ArchivePath(point), destination, true);
 
-    private static (JsonObject Config, Dictionary<string, byte[]> Assets) Read(string path)
+    private static (JsonObject Config, Dictionary<string, byte[]> Assets, Dictionary<string, byte[]> Plugins) Read(string path)
     {
         using var archive = ZipFile.OpenRead(path);
-        if (archive.Entries.Count > 10000 || archive.Entries.Sum(e => e.Length) > MaxExpandedSize)
+        if (archive.Entries.Count > 60000 || archive.Entries.Sum(e => e.Length) > MaxExpandedSize * 2)
             throw new InvalidDataException("备份内容过大。");
         if (archive.Entries.Select(e => e.FullName).Distinct(StringComparer.OrdinalIgnoreCase).Count() != archive.Entries.Count)
             throw new InvalidDataException("备份包含重复文件。");
@@ -225,38 +296,83 @@ public static class BackupService
                 throw new InvalidDataException("备份缺少引用的静态文件。");
             return value;
         });
-        return (config, assets);
+        Dictionary<string, byte[]> plugins = null;
+        var metadata = archive.GetEntry("manifest.json");
+        if (metadata != null)
+        {
+            if (metadata.Length > 65536) throw new InvalidDataException("Oversized backup manifest.");
+            using var info = new StreamReader(metadata.Open());
+            var manifest = JsonNode.Parse(info.ReadToEnd());
+            if (manifest?["PluginSnapshotVersion"] != null)
+            {
+                if (manifest["PluginSnapshotVersion"].GetValue<int>() != 1)
+                    throw new InvalidDataException("This plugin snapshot requires a newer LaunchPad version.");
+                plugins = new();
+            }
+        }
+        foreach (var plugin in archive.Entries.Where(e => e.FullName.StartsWith("plugins/", StringComparison.Ordinal)))
+        {
+            if (plugins == null) throw new InvalidDataException("Missing plugin snapshot version.");
+            var relative = PluginBackupStorage.SafeRelative(plugin.FullName[8..]);
+            if (((plugin.ExternalAttributes >> 16) & 0xF000) == 0xA000) throw new InvalidDataException("Linked plugin archive entry.");
+            using var input = plugin.Open(); using var output = new MemoryStream(); input.CopyTo(output);
+            plugins.Add(relative, output.ToArray());
+        }
+        return (config, assets, plugins);
     }
 
     public static BackupPoint Import(string path)
     {
-        Read(path);
-        // Preserve the original envelope too, including future metadata and resources.
-        var point = new BackupPoint { Name = Path.GetFileNameWithoutExtension(path), Saved = true, Version = "unknown" };
-        using (var archive = ZipFile.OpenRead(path))
+        lock (IoGate)
         {
-            if (archive.GetEntry("manifest.json") is ZipArchiveEntry manifest)
+            Read(path);
+            // Preserve the original envelope too, including future metadata and resources.
+            var point = new BackupPoint { Name = Path.GetFileNameWithoutExtension(path), Saved = true, Version = "unknown" };
+            using (var archive = ZipFile.OpenRead(path))
             {
-                using var reader = new StreamReader(manifest.Open());
-                var info = JsonNode.Parse(reader.ReadToEnd());
-                point.Version = info?["Version"]?.ToString() ?? "unknown";
+                if (archive.GetEntry("manifest.json") is ZipArchiveEntry manifest)
+                {
+                    using var reader = new StreamReader(manifest.Open());
+                    var info = JsonNode.Parse(reader.ReadToEnd());
+                    point.Version = info?["Version"]?.ToString() ?? "unknown";
+                }
             }
+            Directory.CreateDirectory(Root);
+            File.Copy(path, ArchivePath(point));
+            WriteInfo(point);
+            Changed?.Invoke();
+            return point;
+
         }
-        Directory.CreateDirectory(Root);
-        File.Copy(path, ArchivePath(point));
-        WriteInfo(point);
-        Changed?.Invoke();
-        return point;
     }
 
     public static LauncherConfig Restore(BackupPoint point)
     {
-        var data = Read(ArchivePath(point));
-        var assetRoot = Path.Combine(Path.GetDirectoryName(ConfigService.ConfigPath), "RestoredAssets", Guid.NewGuid().ToString("N"));
-        Directory.CreateDirectory(assetRoot);
-        foreach (var asset in data.Assets) File.WriteAllBytes(Path.Combine(assetRoot, asset.Key[7..]), asset.Value);
-        VisitAssets(data.Config, value => value?.StartsWith("qdtasset:", StringComparison.Ordinal) == true
-            ? Path.Combine(assetRoot, value[9..][7..]) : value);
-        return ConfigService.Deserialize(data.Config.ToJsonString());
+        lock (IoGate)
+        {
+            var data = Read(ArchivePath(point));
+            var assetRoot = Path.Combine(Path.GetDirectoryName(ConfigService.ConfigPath), "RestoredAssets", Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(assetRoot);
+            foreach (var asset in data.Assets) File.WriteAllBytes(Path.Combine(assetRoot, asset.Key[7..]), asset.Value);
+            VisitAssets(data.Config, value => value?.StartsWith("qdtasset:", StringComparison.Ordinal) == true
+                ? Path.Combine(assetRoot, value[9..][7..]) : value);
+            return ConfigService.Deserialize(data.Config.ToJsonString());
+
+        }
     }
+    public static bool IncludesPlugins(BackupPoint point) => Read(ArchivePath(point)).Plugins != null;
+    public static LauncherConfig RestoreAll(BackupPoint point, Action<LauncherConfig> commit)
+    {
+        lock (IoGate)
+        {
+            var plugins = Read(ArchivePath(point)).Plugins;
+            var config = Restore(point);
+            if (plugins == null) commit(config); // Old backups never erase plugins they did not contain.
+            else PluginBackupStorage.Replace(plugins, () => commit(config));
+            _lastFingerprint = _externalSignature = null;
+            return config;
+
+        }
+    }
+
 }

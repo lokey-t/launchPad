@@ -1,4 +1,4 @@
-using System.Text.Json;
+﻿using System.Text.Json;
 namespace LaunchPad.PluginSdk;
 public sealed class Request
 {
@@ -10,6 +10,7 @@ public sealed class Request
     public string Value { get; set; }
     public string ContextPath { get; set; }
     public string DataDirectory { get; set; }
+    public string WindowTheme { get; set; } = "Light";
     public Dictionary<string,string> Settings { get; set; } = new();
 }
 public sealed class Result
@@ -32,14 +33,14 @@ public static class Runner
 {
     public static async Task Run(Func<Request,Task<Response>> handle)
     {
-        Console.InputEncoding = System.Text.Encoding.UTF8;
-        Console.OutputEncoding = new System.Text.UTF8Encoding(false);
-        var line=await Console.In.ReadLineAsync();
+        using var input = new System.IO.StreamReader(Console.OpenStandardInput(), System.Text.Encoding.UTF8);
+        using var output = new System.IO.StreamWriter(Console.OpenStandardOutput(), new System.Text.UTF8Encoding(false)) { AutoFlush = true };
+        var line=await input.ReadLineAsync();
         if(line==null || line.Length>262144)return;
         var request=JsonSerializer.Deserialize<Request>(line);
         if(request?.ApiVersion!=1)return;
         var response=await handle(request);
         response.Id=request.Id;
-        await Console.Out.WriteLineAsync(JsonSerializer.Serialize(response));
+        await output.WriteLineAsync(JsonSerializer.Serialize(response));
     }
 }

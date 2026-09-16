@@ -1,4 +1,4 @@
-﻿using System.IO;
+using System.IO;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using LaunchPad.Models;
@@ -118,7 +118,7 @@ public static class ConfigService
             var json = Serialize(config);
             if (File.Exists(FilePath) && File.ReadAllText(FilePath) == json)
             {
-                BackupService.CheckAutomatic(config);
+                BackupService.OnConfigSaved(config);
                 return true;
             }
             File.WriteAllText(temporaryPath, json);
@@ -126,7 +126,7 @@ public static class ConfigService
                 File.Replace(temporaryPath, FilePath, FilePath + ".bak");
             else
                 File.Move(temporaryPath, FilePath);
-            BackupService.CheckAutomatic(config);
+            BackupService.OnConfigSaved(config);
             return true;
         }
         catch (Exception ex)

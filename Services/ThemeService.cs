@@ -1,4 +1,4 @@
-﻿using System.Windows;
+using System.Windows;
 using System.Windows.Media;
 using System.Windows.Media.Animation;
 using LaunchPad.Models;
@@ -42,7 +42,7 @@ public static class ThemeService
 
         }
         if (local.OverrideMaterial ?? local.OverrideColors) { result.Material = local.Material; result.GlassOpacity=local.GlassOpacity; result.GlassBlurStrength=local.GlassBlurStrength; result.GlassColorDepth=local.GlassColorDepth; }
-        if(local.OverrideIcons) { result.IconBackground=local.IconBackground;result.IconOpacity=local.IconOpacity;result.IconBorderMode=local.IconBorderMode;result.IconBorderColor=local.IconBorderColor;result.IconBorderWidth=local.IconBorderWidth;result.IconShadowDirection=local.IconShadowDirection;result.IconShadowDepth=local.IconShadowDepth;result.IconShadowStrength=local.IconShadowStrength; }
+        if(local.OverrideIcons) { result.IconBackground=local.IconBackground;result.IconOpacity=local.IconOpacity;result.IconBorderMode=local.IconBorderMode;result.IconBorderColor=local.IconBorderColor;result.IconBorderWidth=local.IconBorderWidth;result.IconShadowDirection=local.IconShadowDirection;result.IconShadowDepth=local.IconShadowDepth;result.IconShadowStrength=local.IconShadowStrength;result.IconEffects=local.Copy().IconEffects;result.IconFallbackMode=local.IconFallbackMode; }
         if (local.OverrideBackground)
         {
             result.BackgroundPath = local.BackgroundPath; result.BackgroundDim = local.BackgroundDim;

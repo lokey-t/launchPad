@@ -1,4 +1,4 @@
-﻿# LaunchPad v0.98
+# LaunchPad v0.98.1
 
 [中文](README.md) · **English**
 
@@ -14,30 +14,30 @@ A lightweight Windows application launcher with keyboard shortcuts, categories, 
 | --- | --- |
 | ![Theme Center](docs/screenshots/theme-center.png) | ![Settings](docs/screenshots/settings.png) |
 
-## v0.98 changes
+## v0.98.1 changes
 
-- Experimental plugin API v1 with installation, search, context menus and independent settings.
-- Folders dissolve automatically when one item remains, preserving its position.
-- Faster sign-in startup through an immediate logon task with a fallback, plus deferred settings-window creation.
-- Distinct plugin, theme and backup file badges; double-click a plugin file to import it.
+- Smoother drag, folder and category-page transitions.
+- Expanded plugin system: shared runtime, windows, dock, shortcuts, declarative effects and custom category pages.
+- Plugin-aware themes and full plugin backups, with legacy backup compatibility.
+- [Plugin development tutorial](docs/PLUGIN_DEVELOPMENT.md) · [Cross-AI development skill](docs/skills/launchpad-plugin-development/SKILL.md) · [Release notes](docs/releases/v0.98.1.md)
 
 ## Download and run
 
-The current source is v0.98. The links below remain on the published v0.97.1 packages until v0.98 assets are released.
+Current release: v0.98.1. The original v0.98 source tag remains available.
 
-Download from [GitHub Releases](https://github.com/lokey-t/launchPad/releases/tag/v0.97.1) or [Gitee Releases](https://gitee.com/lokey-t/launchPad/releases/tag/v0.97.1):
+Download from [GitHub Releases](https://github.com/lokey-t/launchPad/releases/tag/v0.98.1) or [Gitee Releases](https://gitee.com/lokey-t/launchPad/releases/tag/v0.98.1):
 
 | Package | Requirements |
 | --- | --- |
-| `LaunchPad-v0.97.1-win-x64-setup.exe` | Recommended. Offline single EXE setup with runtime included, folder selection and in-place upgrades preserving settings and backups. |
-| `LaunchPad-v0.97.1-win-x64.zip` | Portable full package. Includes the .NET runtime. Extract and run `LaunchPad.exe`. |
-| `LaunchPad-v0.97.1-win-x64-framework-dependent.zip` | Smaller package requiring .NET 8 Desktop Runtime (x64). Keep all extracted files together. |
+| `LaunchPad-v0.98.1-win-x64-setup.exe` | Recommended. Offline single EXE setup with runtime included, folder selection and in-place upgrades preserving settings and backups. |
+| `LaunchPad-v0.98.1-win-x64.zip` | Portable full package. Includes the .NET runtime. Extract and run `LaunchPad.exe`. |
+| `LaunchPad-v0.98.1-win-x64-framework-dependent.zip` | Smaller package requiring .NET 8 Desktop Runtime (x64). Keep all extracted files together. |
 
-Supports Windows 10 / 11 x64. Setup detects existing installations; select the original folder for an unregistered portable copy that is not running. Exit the previous tray instance before upgrading with ZIP files. The default show/hide shortcut is **Ctrl + Space**, configurable in Settings. Closing the main window leaves the app in the tray; use the tray menu to exit completely.
+Supports Windows 10 1809 / Windows 11 x64. Setup detects existing installations; select the original folder for an unregistered portable copy that is not running. Exit the previous tray instance before upgrading with ZIP files. The default show/hide shortcut is **Ctrl + Space**, configurable in Settings. Closing the main window leaves the app in the tray; use the tray menu to exit completely.
 
 ## Features
 
-The NSIS offline installer is approximately 45 MB, about 65% smaller than v0.97, and is available on both GitHub and Gitee.
+The NSIS offline installer supports folder selection and in-place upgrades. Web category plugins require Microsoft Edge WebView2 Runtime.
 
 - **Apps and folders:** add files or shortcuts by dropping them into the launcher. Search, choose single- or double-click launching, and customize display names and icons. Duplicate imports show a Toast with the existing entry and category.
 - **Continuous drag and drop:** animated reordering in the main grid and folders. Drop directly onto a folder to move inside, or hover to open it and choose a position. Dragging out closes the folder and continues the same drag. Press Esc to cancel an internal drag.
@@ -107,4 +107,4 @@ Build release assets with [Build-Release.ps1](tools/Build-Release.ps1). See [ins
 
 ## Experimental plugin extensions
 
-The current source adds plugin API v1 (not included in the v0.97.1 release): on-demand child processes, search, file context menus, home quick actions and plugin settings. See [plugin development](docs/PLUGINS.md), `PluginSdk/` and the two complete `PluginExamples/`. Native plugins run with the current user’s access; process separation is not a security sandbox.
+v0.98.1 includes API v1, shared .NET workers, standalone windows, shortcuts, declarative effects and category web pages. See the [development tutorial](docs/PLUGIN_DEVELOPMENT.md), [AI skill](docs/skills/launchpad-plugin-development/SKILL.md) and `PluginSdk/`. Updated private examples are local Git commits only, not part of this remote release. Native plugins run with the current user’s access; process isolation is not a sandbox.

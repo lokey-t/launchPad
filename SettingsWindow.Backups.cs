@@ -1,4 +1,4 @@
-﻿using System.Windows;
+using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Threading;
@@ -9,13 +9,18 @@ namespace LaunchPad;
 
 public partial class SettingsWindow
 {
-    private void FactoryReset_Click(object sender, RoutedEventArgs e) => BackupAction(() =>
+    private async void FactoryReset_Click(object sender, RoutedEventArgs e)
     {
-        if (!PromptDialog.Confirm(this, AppLanguage.T("恢复出厂设置"), AppLanguage.T("将清空所有分类与条目，并重置主题、快捷键、语言和启动选项。所有备份点都会保留，磁盘原文件不会删除。确定恢复？"))) return;
-        _app.RestoreConfig(new LaunchPad.Models.LauncherConfig());
-        RefreshBackups();
-        PromptDialog.Notify(this, AppLanguage.T("恢复完成"), AppLanguage.T("已恢复初始设置。备份点仍然保留，可在此页面恢复。"));
-    });
+        if(!PromptDialog.Confirm(this,AppLanguage.T("恢复出厂设置"),AppLanguage.T("将重置所有配置并移除插件及其数据，保留所有备份点和磁盘原文件。是否继续？"))) return;
+        await RestoreBackupAction(null,true);
+    }
+    private async Task RestoreBackupAction(BackupPoint point,bool reset=false)
+    {
+        IsEnabled=false;
+        try { await _app.RestoreBackupAsync(point,reset); RefreshBackups(); PromptDialog.Notify(this,AppLanguage.T("恢复完成"),AppLanguage.T("配置与插件已恢复。恢复前的状态已保存为备份点。")); }
+        catch(Exception ex) { PromptDialog.Notify(this,AppLanguage.T("备份与恢复"),ex.Message); }
+        finally { IsEnabled=true; }
+    }
 
     private void InitializeBackups()
     {
@@ -70,14 +75,21 @@ public partial class SettingsWindow
         catch (Exception ex) { PromptDialog.Notify(this, AppLanguage.T("备份与恢复"), ex.Message); }
     }
 
-    private void CreateBackup_Click(object sender, RoutedEventArgs e) => BackupAction(() =>
+    private async void CreateBackup_Click(object sender, RoutedEventArgs e)
     {
-        var name = PromptDialog.Show(this, AppLanguage.T("创建备份"), AppLanguage.T("给当前配置留一个名字"), $"手动备份 {DateTime.Now:MM-dd HH:mm}");
-        if (string.IsNullOrWhiteSpace(name)) return;
-        var point = BackupService.Create(_app.Config, name);
-        RefreshBackups();
-        BackupList.SelectedItem = ((IEnumerable<BackupPoint>)BackupList.ItemsSource).First(p => p.Id == point.Id);
-    });
+        var name=PromptDialog.Show(this,AppLanguage.T("创建备份"),AppLanguage.T("给当前配置留一个名字"),$"手动备份 {DateTime.Now:MM-dd HH:mm}");
+        if(string.IsNullOrWhiteSpace(name)) return;
+        IsEnabled=false;
+        try
+        {
+            await PluginPageStorage.CaptureAsync();
+            var config=ConfigService.Deserialize(ConfigService.Serialize(_app.Config));
+            var point=await Task.Run(()=>BackupService.Create(config,name));
+            RefreshBackups(); BackupList.SelectedItem=((IEnumerable<BackupPoint>)BackupList.ItemsSource).First(p=>p.Id==point.Id);
+        }
+        catch(Exception ex) { PromptDialog.Notify(this,AppLanguage.T("备份与恢复"),ex.Message); }
+        finally { IsEnabled=true; }
+    }
 
     private void ImportBackup_Click(object sender, RoutedEventArgs e)
     {
@@ -118,13 +130,10 @@ public partial class SettingsWindow
         if (dialog.ShowDialog(this) == true) BackupService.Export(point, dialog.FileName);
     });
 
-    private void RestoreBackup_Click(object sender, RoutedEventArgs e) => BackupAction(() =>
+    private async void RestoreBackup_Click(object sender, RoutedEventArgs e)
     {
         if (BackupList.SelectedItem is not BackupPoint point) return;
-        if (!PromptDialog.Confirm(this, AppLanguage.T("恢复备份"), string.Format(AppLanguage.T("恢复“{0}”？当前状态会先保存在新的备份点中。"),point.Name))) return;
-        var config = BackupService.Restore(point);
-        BackupService.Create(_app.Config, $"恢复前 {DateTime.Now:MM-dd HH:mm:ss}");
-        _app.RestoreConfig(config);
-        PromptDialog.Notify(this, AppLanguage.T("恢复完成"), AppLanguage.T("配置、图标和背景已恢复。原配置已保存，可随时恢复。") );
-    });
+        if (!PromptDialog.Confirm(this, AppLanguage.T("恢复备份"), string.Format(AppLanguage.T("恢复“{0}”？包含的插件程序、设置及数据将一同恢复。请只恢复可信来源的备份。当前状态会先保存为备份点。"),point.Name))) return;
+        await RestoreBackupAction(point);
+    }
 }

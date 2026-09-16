@@ -52,7 +52,8 @@ public static class InstallEngine
         var paths=new HashSet<string>(StringComparer.OrdinalIgnoreCase);long total=0;
         foreach(var f in manifest.Files)
             if(f==null||!paths.Add(SafeFile(target,f.Path))||f.Size<0||f.Size>MaxBytes||(total+=f.Size)>MaxBytes||!Regex.IsMatch(f.Sha256??"",@"^[a-fA-F0-9]{64}$"))throw new IOException("InvalidPayload");
-        foreach(var required in new[]{"LaunchPad.exe","LaunchPad.dll","coreclr.dll"})if(!manifest.Files.Any(f=>f.Path==required))throw new IOException("InvalidPayload");
+        string prefix = manifest.Files.Any(f => f.Path == "runtime/LaunchPad.dll") ? "runtime/" : "";
+        foreach(var required in new[]{"LaunchPad.exe",prefix+"LaunchPad.dll",prefix+"coreclr.dll"})if(!manifest.Files.Any(f=>f.Path==required))throw new IOException("InvalidPayload");
     }
     public static async Task InstallAsync(string directory,PayloadManifest manifest,Func<Stream> payload,IProgress<InstallProgress> progress,CancellationToken token,Func<string,CancellationToken,Task> closeApplication=null,string sourceDirectory=null)
     {
@@ -98,7 +99,7 @@ public static class InstallEngine
                 }
             }
             }
-            if(AssemblyName.GetAssemblyName(SafeFile(filesRoot,"LaunchPad.dll")).Version!=version)throw new IOException("VersionMismatch");
+            if(AssemblyName.GetAssemblyName(SafeFile(filesRoot,manifest.Files.Any(f => f.Path == "runtime/LaunchPad.dll") ? "runtime/LaunchPad.dll" : "LaunchPad.dll")).Version!=version)throw new IOException("VersionMismatch");
             token.ThrowIfCancellationRequested();progress?.Report(new("Closing",72));
             await (closeApplication??RunningApplication.CloseAsync)(target,token);
             progress?.Report(new("Installing",76));

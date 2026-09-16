@@ -8,7 +8,7 @@ static class Program
     {
         // Runs from NSIS's private extraction folder using the application runtime once.
         if(args.Length!=4)return 2;
-        string target=args[0],source=AppContext.BaseDirectory,status=args[1];
+        string target=args[0],source=Path.GetFullPath(Path.Combine(AppContext.BaseDirectory,"..")),status=args[1];
         bool desktop=args[2]=="1",test=args[3]=="test";
         void Report(string message)=>File.WriteAllText(status,message,Encoding.Unicode);
         try

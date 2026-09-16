@@ -4,8 +4,8 @@ $root=[IO.Path]::GetFullPath((Join-Path $PSScriptRoot '../..'))
 $work=Join-Path $root ('obj/bundle-package-test/'+[Guid]::NewGuid().ToString('N'))
 $old=Join-Path $work 'old'; $new=Join-Path $work 'new'
 New-Item -ItemType Directory -Path $old,$new -Force | Out-Null
-Copy-Item (Join-Path $root 'Tests/Updates/bin/Debug/net8.0-windows/Baseline.dll') (Join-Path $old 'LaunchPad.dll')
-Copy-Item (Join-Path $root 'Tests/Updates/bin/Debug/net8.0-windows/LaunchPad.dll') (Join-Path $new 'LaunchPad.dll')
+Copy-Item (Join-Path $root 'Tests/Updates/bin/Debug/net8.0-windows10.0.17763.0/Baseline.dll') (Join-Path $old 'LaunchPad.dll')
+Copy-Item (Join-Path $root 'Tests/Updates/bin/Debug/net8.0-windows10.0.17763.0/LaunchPad.dll') (Join-Path $new 'LaunchPad.dll')
 foreach($directory in @($old,$new)) {
     [IO.File]::WriteAllText((Join-Path $directory 'LaunchPad.exe'),'unchanged executable fixture')
     [IO.File]::WriteAllText((Join-Path $directory 'runtime.dat'),'unchanged runtime fixture')

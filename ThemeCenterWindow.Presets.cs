@@ -1,4 +1,4 @@
-﻿using System.Windows;
+using System.Windows;
 using System.Windows.Controls;
 using LaunchPad.Models;
 using LaunchPad.Services;
@@ -63,11 +63,23 @@ public sealed partial class ThemeCenterWindow
     {
         await PresetAction(async()=>
         {
+            var preview=await Task.Run(()=>ThemePresetService.Inspect(path));
+            if(!ConfirmPluginTheme(preview)) return;
             var point=await Task.Run(()=>ThemePresetService.Import(path));
             RefreshPresets(point.Id);
             if(ThemePresetService.IsNewer(point.Version)) ShowNewerThemeNotice();
             _status.Text=AppLanguage.T("主题已导入。点击“应用主题”覆盖当前所选范围的主题。");
         });
+    }
+    private bool ConfirmPluginTheme(ThemeProfile theme)
+    {
+        var id=ThemePluginCompatibility.Dependency(theme);
+        if(id==null) return true;
+        var available=PluginIconStyles.Current.Find(theme.IconBorderMode)!=null;
+        return PromptDialog.Confirm(this,AppLanguage.T("主题插件提示"),
+            string.Format(AppLanguage.T(available
+                ? "该主题使用插件 {0} 的效果。是否继续？"
+                : "该主题需要插件 {0}。请安装并启用兼容版本以获得完整效果；当前将使用备用样式，并保留插件配置。是否继续？"),id));
     }
     private void ShowNewerThemeNotice() => PromptDialog.Notify(this,AppLanguage.T("主题版本提示"),AppLanguage.T("该主题使用更新版本制作。当前版本会应用支持的设置，并保留新功能配置；更新软件后才能获得完整效果。"));
     private async void ApplyPreset()
@@ -76,6 +88,7 @@ public sealed partial class ThemeCenterWindow
         await PresetAction(async()=>
         {
             var theme=await Task.Run(()=>ThemePresetService.Load(preset));
+            if(!ConfirmPluginTheme(theme)) return;
             if(ThemePresetService.IsNewer(theme.SourceVersion)) ShowNewerThemeNotice();
             theme.OverrideColors=theme.OverrideBackground=theme.OverrideIcons=true; theme.OverrideMaterial=true;
             _draft=theme; LoadEditors(); RefreshPreview();

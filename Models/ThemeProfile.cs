@@ -1,4 +1,4 @@
-﻿namespace LaunchPad.Models;
+namespace LaunchPad.Models;
 
 public class ThemeProfile
 {
@@ -23,10 +23,22 @@ public class ThemeProfile
     public string IconBackground { get; set; } = "#FFFFFF";
     public double IconOpacity { get; set; } = 0;
     public string IconBorderMode { get; set; } = "None";
+    public string IconFallbackMode { get; set; } = "None";
     public string IconBorderColor { get; set; } = "#FFFFFF";
     public double IconBorderWidth { get; set; } = 1;
     public double IconShadowDirection { get; set; } = 270;
     public double IconShadowDepth { get; set; } = 3;
     public double IconShadowStrength { get; set; } = .3;
-    public ThemeProfile Copy() { var copy=(ThemeProfile)MemberwiseClone(); copy.Extra=Extra?.ToDictionary(p=>p.Key,p=>p.Value.Clone()); return copy; }
+    public Dictionary<string, IconEffectOptions> IconEffects { get; set; } = new();
+    public ThemeProfile Copy() { var copy=(ThemeProfile)MemberwiseClone(); copy.IconEffects=IconEffects?.ToDictionary(p=>p.Key,p=>p.Value?.Copy())??new(); copy.Extra=Extra?.ToDictionary(p=>p.Key,p=>p.Value.Clone()); return copy; }
+}
+
+public sealed class IconEffectOptions
+{
+    [System.Text.Json.Serialization.JsonExtensionData]
+    public Dictionary<string, System.Text.Json.JsonElement> Extra {get;set;}
+    public double Strength {get;set;}=1;
+    public double BorderScale {get;set;}=1;
+    public double Speed {get;set;}=1;
+    public IconEffectOptions Copy(){var copy=(IconEffectOptions)MemberwiseClone();copy.Extra=Extra?.ToDictionary(p=>p.Key,p=>p.Value.Clone());return copy;}
 }

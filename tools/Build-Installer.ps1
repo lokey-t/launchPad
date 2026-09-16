@@ -32,7 +32,12 @@ foreach($item in Get-ChildItem -LiteralPath $publish -Recurse -File){$relative=$
 # Retain the original payload format for regression tests; NSIS packs the raw files only.
 Add-Type -AssemblyName System.IO.Compression.FileSystem
 $zip=Join-Path $payload 'payload.zip'
-[IO.Compression.ZipFile]::CreateFromDirectory($publish,$zip,[IO.Compression.CompressionLevel]::Optimal,$false)
+$payloadArchive=[IO.Compression.ZipFile]::Open($zip,[IO.Compression.ZipArchiveMode]::Create)
+try {
+    foreach($file in $files) {
+        [IO.Compression.ZipFileExtensions]::CreateEntryFromFile($payloadArchive,(Join-Path $publish $file.Path),$file.Path,[IO.Compression.CompressionLevel]::Optimal) | Out-Null
+    }
+} finally { $payloadArchive.Dispose() }
 @{Format=1;Version=$assemblyVersion;Runtime=$Runtime;Sha256=(Get-Sha $zip);Files=$files}|ConvertTo-Json -Depth 5|Set-Content -LiteralPath (Join-Path $payload 'payload.json') -Encoding UTF8
 & $Dotnet publish (Join-Path $projectRoot 'Installer/Worker/LaunchPad.Setup.Worker.csproj') -c Release -r $Runtime --self-contained true -p:PublishSingleFile=false -p:DebugType=embedded $restore -o $worker
 if($LASTEXITCODE -ne 0){throw 'Installer worker publish failed.'}
@@ -40,11 +45,11 @@ if($LASTEXITCODE -ne 0){throw 'Installer worker publish failed.'}
 Get-ChildItem -LiteralPath $publish | Copy-Item -Destination $bundle -Recurse
 # Runtime files already exist in the application payload. Copy only worker-specific files.
 foreach($name in @('LaunchPad.Setup.Worker.exe','LaunchPad.Setup.Worker.dll','LaunchPad.Setup.Worker.deps.json','LaunchPad.Setup.Worker.runtimeconfig.json')){
-    Copy-Item -LiteralPath (Join-Path $worker $name) -Destination $bundle
+    Copy-Item -LiteralPath (Join-Path $worker $name) -Destination (Join-Path $bundle 'runtime')
 }
 # Ensure the shared runtime is byte-identical to the one expected by the worker.
 foreach($name in @('hostfxr.dll','hostpolicy.dll','coreclr.dll','System.Private.CoreLib.dll')){
-    if((Get-Sha (Join-Path $worker $name)) -ne (Get-Sha (Join-Path $publish $name))){throw "Worker/app runtime mismatch: $name"}
+    if((Get-Sha (Join-Path $worker $name)) -ne (Get-Sha (Join-Path $publish ('runtime/'+$name)))){throw "Worker/app runtime mismatch: $name"}
 }
 Copy-Item -LiteralPath (Join-Path $payload 'payload.json') -Destination $bundle
 [IO.Directory]::CreateDirectory([IO.Path]::GetDirectoryName($output))|Out-Null

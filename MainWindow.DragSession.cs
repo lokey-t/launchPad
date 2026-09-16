@@ -70,6 +70,17 @@ public partial class MainWindow
 
     private void TrackDragAt(Point point, long now)
     {
+        try { TrackDragCore(point, now); }
+        finally
+        {
+            UpdateMergePreview();
+            if (_dragging && (_dropMergeApp != null || _dropFolder != null || _dropCategory != null || _dwellTab != null))
+                RemoveGridDragPlaceholder();
+        }
+    }
+
+    private void TrackDragCore(Point point, long now)
+    {
         _dragPoint = point;
         _validDrop = false;
         _dropFolder = null;
@@ -85,7 +96,6 @@ public partial class MainWindow
         var tab = Contains(CategoryStrip,point) ? Tabs.FirstOrDefault(t => CategoryTabs.ItemContainerGenerator.ContainerFromItem(t) is FrameworkElement c && Contains(c, point)) : null;
         if (tab != null && tab != _activeTab)
         {
-            ResetDragPreview();
             ResetFolderPreview();
             _dwellEntry = null;
             // 在具体分类 Tab 上松开即可落位到该分类（无需等待停留切换），避免移动失败留在原分类
@@ -110,7 +120,6 @@ public partial class MainWindow
         _dwellTab = null;
         if (tab != null)
         {
-            ResetDragPreview();
             ResetFolderPreview();
             // 在具体分类 Tab 上松开时直接落位到该分类：避免 Tab 切换后光标仍停在 Tab 上，
             // 最后一帧 TrackDragAt 把 _validDrop 重置为 false 导致移动失败、图标留在原分类。
@@ -160,6 +169,15 @@ public partial class MainWindow
         AutoScroll(GridScroll, point);
         var local = Root.TranslatePoint(point, IconGrid);
         var entry = FindEntry(IconGrid.InputHitTest(local) as DependencyObject);
+        if (entry == _dragEntry && _dragPreview != null)
+        {
+            int slot = _dragPreview.IndexOf(_dragEntry);
+            int original = _activeList.IndexOf(_dragEntry);
+            _dropIndex = slot + (original >= 0 && original <= slot ? 1 : 0);
+            _validDrop = true;
+            _dwellEntry = null;
+            return;
+        }
         if (entry == _dragEntry) entry = null;
         if (_dwellEntry != entry) { _dwellEntry = entry; _entryDwellStart = now; }
         _dropIndex = InsertionAt(IconGrid, point);
@@ -184,6 +202,7 @@ public partial class MainWindow
             ShowTargetMarker(entry);
             return;
         }
+        if (center && entry is AppItem && _dragEntry is AppItem) return;
         if (!center) _entryDwellStart = now;
         PreviewGridPlacement(_dropIndex);
         ShowDropMarker(IconGrid, _dragPreview != null ? _dragPreview.IndexOf(_dragEntry) : _dropIndex);
@@ -201,7 +220,11 @@ public partial class MainWindow
         for (int i = 0; i < control.Items.Count; i++)
         {
             if (control.ItemContainerGenerator.ContainerFromIndex(i) is not FrameworkElement c) continue;
-            var p = c.TranslatePoint(new Point(), Root);
+            // Hit-test stable layout slots, not the temporary animated offsets.
+            var offset = VisualTreeHelper.GetOffset(c);
+            var parent = VisualTreeHelper.GetParent(c) as UIElement;
+            var p = parent != null ? parent.TranslatePoint(new Point(offset.X, offset.Y), Root)
+                : c.TranslatePoint(new Point(), Root);
             if (point.Y < p.Y) return i;
             if (point.Y <= p.Y + c.ActualHeight && point.X < p.X + c.ActualWidth / 2) return i;
         }
@@ -300,12 +323,19 @@ public partial class MainWindow
 
     private void CompleteInternalDrop()
     {
-        // Finish the visual transition before changing the list that owns its glyph elements.
+        // Stop drag callbacks before changing collections/capture: a layout change must not
+        // schedule a second, return-to-origin animation during this committed drop.
+        _dragging = false;
+        _hoverTimer.Stop();
+        var droppedEntry = _dragEntry;
         var reopen = !_folderClosing ? _openFolder : null;
         if (reopen != null) SettleFolderForDrop();
         else if (IsFolderOpen) HideFolderNow();
-        bool changed = PlaceEntry(_dragEntry);
-        EndDragSession();
+        bool changed = PlaceEntry(droppedEntry);
+        var destinationFolder = changed && droppedEntry is AppItem droppedItem
+            ? _app.Config.Categories.SelectMany(c => c.Entries).OfType<AppFolder>()
+                .FirstOrDefault(f => f.Items.Contains(droppedItem)) : null;
+        EndDragSession(destinationFolder);
         if (changed)
         {
             _app.SaveConfig();
@@ -314,8 +344,13 @@ public partial class MainWindow
         }
     }
 
-    private void EndDragSession()
+    private void EndDragSession(AppFolder destinationFolder = null)
     {
+        _dragging = false;
+        _hoverTimer.Stop();
+        ClearMergePreview(false);
+        var landingGhost = _dragGhost;
+        var landingEntry = _dragEntry;
         ResetDragPreview();
         ResetFolderPreview();
         _dragging = false;
@@ -334,10 +369,64 @@ public partial class MainWindow
         DropHint.Visibility = Visibility.Collapsed;
         if (Mouse.Captured == Root) Mouse.Capture(null);
         UpdateStatus();
+        if (landingGhost != null && landingEntry != null && IsVisible)
+            Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.Loaded,
+                new Action(() => AnimateDragArrival(landingGhost, landingEntry, destinationFolder)));
+    }
+
+    private void AnimateDragArrival(Border ghost, AppEntry entry, AppFolder destinationFolder = null)
+    {
+        if (!IsVisible || _dragging) return;
+        Root.UpdateLayout();
+        FrameworkElement target = null;
+        bool enteringFolder = false;
+        if (IsFolderOpen && _openFolder?.Items.Contains(entry as AppItem) == true)
+            target = FolderItems.ItemContainerGenerator.ContainerFromItem(entry) as FrameworkElement;
+        if (target == null && destinationFolder != null)
+        {
+            target = IconGrid.ItemContainerGenerator.ContainerFromItem(destinationFolder) as FrameworkElement;
+            enteringFolder = true;
+        }
+        if (destinationFolder == null)
+            target ??= IconGrid.ItemContainerGenerator.ContainerFromItem(entry) as FrameworkElement;
+        if (target == null)
+        {
+            var folder = _app.Config.Categories.SelectMany(c => c.Entries).OfType<AppFolder>()
+                .FirstOrDefault(f => f.Items.Contains(entry as AppItem));
+            if (folder != null)
+            {
+                target = IconGrid.ItemContainerGenerator.ContainerFromItem(folder) as FrameworkElement;
+                enteringFolder = true;
+            }
+        }
+        if (target == null) return;
+        double milliseconds = MotionService.Duration(_app.Config, 220);
+        if (milliseconds <= 0) return;
+        var destination = target.TranslatePoint(new Point((target.ActualWidth - ghost.Width) / 2,
+            (target.ActualHeight - ghost.Height) / 2), DragLayer);
+        double opacity = target.Opacity;
+        if (!enteringFolder) target.Opacity = 0;
+        DragLayer.Children.Add(ghost);
+        var duration = TimeSpan.FromMilliseconds(milliseconds);
+        var x = new DoubleAnimation(Canvas.GetLeft(ghost), destination.X, duration) { EasingFunction = MotionService.Easing(_app.Config) };
+        var y = new DoubleAnimation(Canvas.GetTop(ghost), destination.Y, duration) { EasingFunction = MotionService.Easing(_app.Config) };
+        y.Completed += (_, _) => { DragLayer.Children.Remove(ghost); target.Opacity = opacity; };
+        if (enteringFolder)
+        {
+            ghost.RenderTransformOrigin = new Point(.5, .35);
+            var shrink = new ScaleTransform(1, 1);
+            ghost.RenderTransform = shrink;
+            shrink.BeginAnimation(ScaleTransform.ScaleXProperty, new DoubleAnimation(1, .24, duration) { EasingFunction = MotionService.Easing(_app.Config) });
+            shrink.BeginAnimation(ScaleTransform.ScaleYProperty, new DoubleAnimation(1, .24, duration) { EasingFunction = MotionService.Easing(_app.Config) });
+            ghost.BeginAnimation(UIElement.OpacityProperty, new DoubleAnimation(1, 0, duration) { BeginTime = TimeSpan.FromMilliseconds(milliseconds * .25), Duration = TimeSpan.FromMilliseconds(milliseconds * .75) });
+        }
+        ghost.BeginAnimation(Canvas.LeftProperty, x);
+        ghost.BeginAnimation(Canvas.TopProperty, y);
     }
 
     private void ExternalDragOver(DragEventArgs e)
     {
+        if(_categoryPage!=null&&new Rect(new Point(),PluginPageHost.RenderSize).Contains(e.GetPosition(PluginPageHost))){e.Effects=DragDropEffects.None;e.Handled=true;return;}
         if (!e.Data.GetDataPresent(DataFormats.FileDrop)) { e.Effects = DragDropEffects.None; return; }
         _externalDragging = true;
         _hoverTimer.Start();
@@ -348,6 +437,7 @@ public partial class MainWindow
 
     private void ExternalDrop(DragEventArgs e)
     {
+        if(_categoryPage!=null&&new Rect(new Point(),PluginPageHost.RenderSize).Contains(e.GetPosition(PluginPageHost))){e.Effects=DragDropEffects.None;e.Handled=true;return;}
         if (!e.Data.GetDataPresent(DataFormats.FileDrop)) return;
         TrackDragAt(e.GetPosition(Root), Environment.TickCount64);
         var reopen = !_folderClosing ? _openFolder : null;
@@ -404,6 +494,38 @@ public partial class MainWindow
             }
     }
 
+    private void RemoveGridDragPlaceholder()
+    {
+        if (_dragEntry == null || _activeList == null) return;
+        if (_dragPreview == null)
+        {
+            _dragPreview = new ObservableCollection<AppEntry>(_activeList);
+            IconGrid.ItemsSource = _dragPreview;
+        }
+        if (!_dragPreview.Contains(_dragEntry)) return;
+        var positions = new Dictionary<AppEntry, Point>();
+        foreach (var entry in _dragPreview)
+            if (IconGrid.ItemContainerGenerator.ContainerFromItem(entry) is FrameworkElement c)
+                positions[entry] = c.TranslatePoint(new Point(), IconGrid);
+        // This changes only the visual list; ownership is committed on mouse release.
+        _dragPreview.Remove(_dragEntry);
+        foreach (var entry in _dragPreview)
+            if (IconGrid.ItemContainerGenerator.ContainerFromItem(entry) is FrameworkElement c)
+                c.RenderTransform = Transform.Identity;
+        IconGrid.UpdateLayout();
+        foreach (var entry in _dragPreview)
+        {
+            if (!positions.TryGetValue(entry, out var previous) ||
+                IconGrid.ItemContainerGenerator.ContainerFromItem(entry) is not FrameworkElement c) continue;
+            var current = c.TranslatePoint(new Point(), IconGrid);
+            var move = new TranslateTransform(previous.X - current.X, previous.Y - current.Y);
+            c.RenderTransform = move;
+            var duration = TimeSpan.FromMilliseconds(MotionService.Duration(_app.Config, 190));
+            move.BeginAnimation(TranslateTransform.XProperty, new DoubleAnimation(move.X, 0, duration) { EasingFunction = MotionService.Easing(_app.Config) });
+            move.BeginAnimation(TranslateTransform.YProperty, new DoubleAnimation(move.Y, 0, duration) { EasingFunction = MotionService.Easing(_app.Config) });
+        }
+    }
+
     private void PreviewGridPlacement(int insertion)
     {
         if (_dragEntry == null || _activeList == null) return;
@@ -412,6 +534,11 @@ public partial class MainWindow
             _dragPreview = new ObservableCollection<AppEntry>(_activeList);
             if (!_dragPreview.Contains(_dragEntry)) _dragPreview.Add(_dragEntry);
             IconGrid.ItemsSource = _dragPreview;
+            IconGrid.UpdateLayout();
+        }
+        if (!_dragPreview.Contains(_dragEntry))
+        {
+            _dragPreview.Insert(Math.Clamp(insertion, 0, _dragPreview.Count), _dragEntry);
             IconGrid.UpdateLayout();
         }
         int old = _dragPreview.IndexOf(_dragEntry);

@@ -1,4 +1,4 @@
-﻿using System.Collections.ObjectModel;
+using System.Collections.ObjectModel;
 using System.Text.Json.Serialization;
 
 namespace LaunchPad.Models;
@@ -8,6 +8,7 @@ public class AppCategory : ObservableObject
 {
     [JsonExtensionData]
     public Dictionary<string, System.Text.Json.JsonElement> Extra { get; set; }
+    public string PluginPage { get; set; }
     private ThemeProfile _themeOverride;
     public ThemeProfile ThemeOverride
     {

@@ -140,7 +140,7 @@ public sealed class UpdateService
         {
             if (f == null || !paths.Add(SafePath(root,f.Path)) || !Regex.IsMatch(f.Sha256 ?? "",@"^[a-fA-F0-9]{64}$") || f.Size < 0 || f.Size > MaxBytes || (total += f.Size) > MaxBytes || (manifest.Format == 1 && f.Asset != "lp-" + f.Sha256.ToLowerInvariant() + ".gz")) throw new IOException("UpdateInvalidManifest");
         }
-        if (!manifest.Files.Any(f => f.Path == "LaunchPad.exe") || (!fullPackage && !manifest.Files.Any(f => f.Path == "LaunchPad.dll"))) throw new IOException("UpdateInvalidManifest");
+        if (!manifest.Files.Any(f => f.Path == "LaunchPad.exe") || (!fullPackage && !manifest.Files.Any(f => f.Path is "LaunchPad.dll" or "runtime/LaunchPad.dll"))) throw new IOException("UpdateInvalidManifest");
     }
     private static void ValidateBundle(UpdateManifest manifest, UpdateOffer offer, string root)
     {
@@ -217,9 +217,10 @@ public sealed class UpdateService
             }
             // The assembly inside a package must agree with the release tag.
             Version packageVersion;
-            if (manifest.Files.Any(f => f.Path == "LaunchPad.dll"))
+            var assemblyPath = manifest.Files.Any(f => f.Path == "runtime/LaunchPad.dll") ? "runtime/LaunchPad.dll" : "LaunchPad.dll";
+            if (manifest.Files.Any(f => f.Path == assemblyPath))
             {
-                var dll = changed.Any(f => f.Path == "LaunchPad.dll") ? SafePath(stage,"LaunchPad.dll") : SafePath(installRoot,"LaunchPad.dll");
+                var dll = changed.Any(f => f.Path == assemblyPath) ? SafePath(stage,assemblyPath) : SafePath(installRoot,assemblyPath);
                 packageVersion = Normalize(AssemblyName.GetAssemblyName(dll).Version);
             }
             else
@@ -243,7 +244,7 @@ public sealed class UpdateService
             {
                 var manifest = JsonSerializer.Deserialize<UpdateManifest>(System.Text.Encoding.UTF8.GetString(await DownloadBytes(index.Url, 4*1024*1024, token)).TrimStart('\uFEFF'), Json);
                 ValidateBundle(manifest, offer, root);
-                var localDll = SafePath(root, "LaunchPad.dll");
+                var localDll = SafePath(root, ApplicationLayout.AssemblyPath(root));
                 if (!File.Exists(localDll) || Normalize(AssemblyName.GetAssemblyName(localDll).Version) != ParseVersion(manifest.BaseVersion)) continue;
                 var bundle = manifest.Bundle;
                 var included = bundle.Paths.ToHashSet(StringComparer.OrdinalIgnoreCase);

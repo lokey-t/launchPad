@@ -60,6 +60,7 @@ public static class ThemePresetService
         return new(id, theme.Name, theme.SourceVersion);
     }
     public static ThemeProfile Load(ThemePreset preset) => Read(FileFor(preset.Id), true);
+    public static ThemeProfile Inspect(string path) => Read(path, false);
     public static void Delete(ThemePreset preset) => File.Delete(FileFor(preset.Id));
     public static void Export(ThemePreset preset, string path) => AtomicCopy(FileFor(preset.Id), path);
     private static void AtomicCopy(string source, string target)

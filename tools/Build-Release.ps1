@@ -16,7 +16,7 @@ $small=Join-Path $work 'framework-dependent'
 if($LASTEXITCODE -ne 0){throw 'Framework-dependent publish failed.'}
 Add-Type -AssemblyName System.IO.Compression.FileSystem
 foreach($flavor in @(@{Directory=$built.Application;Suffix='';Base=$BaseSelfContainedDirectory},@{Directory=$small;Suffix='-framework-dependent';Base=$BaseFrameworkDependentDirectory})){
-    $actual=[Reflection.AssemblyName]::GetAssemblyName((Join-Path $flavor.Directory 'LaunchPad.dll')).Version
+    $actual=[Reflection.AssemblyName]::GetAssemblyName((Join-Path $flavor.Directory 'runtime/LaunchPad.dll')).Version
     if($actual.ToString() -ne $built.Version){throw 'Published assembly version mismatch.'}
     [IO.Compression.ZipFile]::CreateFromDirectory($flavor.Directory,(Join-Path $output "LaunchPad-v$Version-win-x64$($flavor.Suffix).zip"),[IO.Compression.CompressionLevel]::Optimal,$false)
     $incremental=Join-Path $work ('incremental'+$flavor.Suffix)

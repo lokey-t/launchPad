@@ -12,13 +12,15 @@ $outputRoot = [IO.Path]::GetFullPath($OutputDirectory).TrimEnd('\') + '\'
 if ($outputRoot.StartsWith($publishRoot,[StringComparison]::OrdinalIgnoreCase)) { throw 'Output must be outside the publish directory.' }
 if (Test-Path -LiteralPath $outputRoot) { throw 'Use a new output directory.' }
 if (!(Test-Path -LiteralPath (Join-Path $publishRoot 'LaunchPad.exe'))) { throw 'Publish LaunchPad first.' }
-$version = [Reflection.AssemblyName]::GetAssemblyName((Join-Path $publishRoot 'LaunchPad.dll')).Version
-$flavor = if (Test-Path -LiteralPath (Join-Path $publishRoot 'coreclr.dll')) { 'self-contained' } else { 'framework-dependent' }
+$runtimeRoot = if (Test-Path (Join-Path $publishRoot 'runtime/LaunchPad.dll')) { Join-Path $publishRoot 'runtime' } else { $publishRoot }
+$version = [Reflection.AssemblyName]::GetAssemblyName((Join-Path $runtimeRoot 'LaunchPad.dll')).Version
+$flavor = if (Test-Path -LiteralPath (Join-Path $runtimeRoot 'coreclr.dll')) { 'self-contained' } else { 'framework-dependent' }
 [IO.Directory]::CreateDirectory($outputRoot) | Out-Null
 if (!$BaseDirectory) { Write-Output 'No baseline supplied: full-package release only (compatible with older updaters).'; return }
 $baseRoot = [IO.Path]::GetFullPath($BaseDirectory).TrimEnd('\') + '\'
-$baseVersion = [Reflection.AssemblyName]::GetAssemblyName((Join-Path $baseRoot 'LaunchPad.dll')).Version
-$baseFlavor = if (Test-Path -LiteralPath (Join-Path $baseRoot 'coreclr.dll')) { 'self-contained' } else { 'framework-dependent' }
+$baseRuntimeRoot = if (Test-Path (Join-Path $baseRoot 'runtime/LaunchPad.dll')) { Join-Path $baseRoot 'runtime' } else { $baseRoot }
+$baseVersion = [Reflection.AssemblyName]::GetAssemblyName((Join-Path $baseRuntimeRoot 'LaunchPad.dll')).Version
+$baseFlavor = if (Test-Path -LiteralPath (Join-Path $baseRuntimeRoot 'coreclr.dll')) { 'self-contained' } else { 'framework-dependent' }
 if ($baseVersion -ge $version -or $baseFlavor -ne $flavor) { throw 'Baseline must be an older version with the same deployment flavor.' }
 function Read-Files([string]$root) {
     foreach ($item in Get-ChildItem -LiteralPath $root -Recurse -Force | Sort-Object FullName) {

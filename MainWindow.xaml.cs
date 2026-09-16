@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.CodeDom.Compiler;
 using System.Collections;
 using System.Collections.Generic;
@@ -358,6 +358,12 @@ namespace LaunchPad
 			base.DataContext = this;
             IsVisibleChanged += (_, _) => { if(!IsVisible) _pluginSearch?.Cancel(); };
             InitializeDragRouting();
+            InitializeCategoryPages();
+            IsVisibleChanged += (_, _) => { if (IsVisible) RefreshPluginDock(); };
+            LaunchPad.Plugins.PluginService.Current.RunningChanged += PluginRunningChanged;
+            Closed += (_, _) => LaunchPad.Plugins.PluginService.Current.RunningChanged -= PluginRunningChanged;
+            EntryMoveService.FolderCollapsing += AnimateFolderCollapse;
+            Closed += (_, _) => EntryMoveService.FolderCollapsing -= AnimateFolderCollapse;
             InputBehavior.Apply(this);
             Closing += (_, e) => { if (!_app.IsQuitting) { e.Cancel = true; HideAnimated(); } };
 			IconGrid.ItemsSource = AllEntries;
@@ -410,7 +416,7 @@ namespace LaunchPad
 		{
 			Tabs.Clear();
 			Tabs.Add(new CategoryTab());
-			foreach (AppCategory category in _app.Config.Categories)
+			foreach (AppCategory category in _app.Config.Categories.Where(ShouldShowCategoryTab))
 			{
 				Tabs.Add(new CategoryTab
 				{
@@ -462,6 +468,7 @@ namespace LaunchPad
 			}
 			ClearSearch();
 			UpdateStatus();
+            RefreshCategoryPage();
 			var slide = new TranslateTransform();
             GridScroll.RenderTransform = slide;
             double duration = MotionService.Duration(_app.Config, 230);
@@ -675,8 +682,8 @@ namespace LaunchPad
 				{
 					Category = appCategory
 				};
-				Tabs.Add(categoryTab);
-				SelectTab(categoryTab);
+				ReloadFromConfig();
+				SelectTab(Tabs.First(t => t.Category == appCategory));
 				_app.SaveConfig();
 			}
 		}
@@ -699,11 +706,14 @@ namespace LaunchPad
             MotionService.Hide(this, _app.Config, () => { if (IsFolderOpen) HideFolderNow(); Hide(); });
         }
 
+        private bool ShouldShowCategoryTab(AppCategory category) =>
+            category.Name != "未分类" || _app.Config.Categories.Any(c => c.Name != "未分类");
+
         private AppCategory GetImportCategory()
         {
             if (_activeTab?.Category is AppCategory selected) return selected;
             var category = _app.Config.GetOrCreateCategory("未分类");
-            if (!Tabs.Any(t => t.Category == category))
+            if (ShouldShowCategoryTab(category) && !Tabs.Any(t => t.Category == category))
                 Tabs.Add(new CategoryTab { Category = category });
             return category;
         }
@@ -790,6 +800,7 @@ namespace LaunchPad
 			{
 				CloseFolderWithAnim();
 			}
+            RefreshCategoryPage();
 			string q = SearchBox.Text.Trim();
             QueuePluginSearch(q);
 			if (q.Length == 0)
@@ -805,6 +816,25 @@ namespace LaunchPad
 			}
 		}
 
+
+        private void GridBackground_MouseDown(object sender, MouseButtonEventArgs e)
+        {
+            if (e.Handled || e.LeftButton != MouseButtonState.Pressed || _dragging || _externalDragging) return;
+            var source = e.OriginalSource as DependencyObject;
+            if (FindEntry(source) != null) return;
+            for (var current = source; current != null && current != GridScroll;)
+            {
+                if (current is System.Windows.Controls.Primitives.ButtonBase
+                    or System.Windows.Controls.Primitives.ScrollBar
+                    or System.Windows.Controls.Primitives.Thumb
+                    or System.Windows.Controls.Primitives.TextBoxBase) return;
+                current = current is Visual || current is System.Windows.Media.Media3D.Visual3D
+                    ? VisualTreeHelper.GetParent(current) : LogicalTreeHelper.GetParent(current);
+            }
+            e.Handled = true;
+            if (IsFolderOpen) CloseFolderWithAnim();
+            else DragMove();
+        }
 
 		private void Grid_MouseDown(object sender, MouseButtonEventArgs e)
 		{
@@ -865,13 +895,14 @@ namespace LaunchPad
 
 		private void Grid_MouseUp(object sender, MouseButtonEventArgs e)
 		{
-			_pressed = false;
-			Mouse.Capture(null);
 			if (_dragging)
 			{
-				FinishDrag(e.GetPosition(IconGrid));
+				CompleteInternalDrop();
+				return;
 			}
-			else if (_pressedEntry != null && e.ClickCount == 1)
+			_pressed = false;
+			Mouse.Capture(null);
+			if (_pressedEntry != null && e.ClickCount == 1)
 			{
 				HandleClick(_pressedEntry);
 			}
@@ -1013,15 +1044,60 @@ namespace LaunchPad
 			FolderTitle.Visibility = Visibility.Visible;
 		}
 
-		private void LaunchApp(AppItem item)
-		{
-			if (!AppLaunchService.Launch(item)) return;
-            ConfigService.Save(_app.Config);
-			if (_app.Config.HideAfterLaunch)
-			{
-				HideAnimated();
-			}
-		}
+        private readonly HashSet<string> _launchingItems = new();
+
+        private async void LaunchApp(AppItem item)
+        {
+            if (item == null || !_launchingItems.Add(item.Id)) return;
+            try
+            {
+                await AnimateLaunchClick(item);
+                if (!AppLaunchService.Launch(item)) return;
+                ConfigService.Save(_app.Config);
+                if (_app.Config.HideAfterLaunch) HideAnimated();
+            }
+            finally { _launchingItems.Remove(item.Id); }
+        }
+
+        private async Task AnimateLaunchClick(AppItem item)
+        {
+            double duration = MotionService.Duration(_app.Config, 160);
+            if (duration <= 0 || !IsVisible) return;
+            var container = (IsFolderOpen ? FolderItems.ItemContainerGenerator.ContainerFromItem(item) : null) as FrameworkElement
+                ?? IconGrid.ItemContainerGenerator.ContainerFromItem(item) as FrameworkElement;
+            if (container == null) return;
+            var original = container.RenderTransform;
+            var origin = container.RenderTransformOrigin;
+            var scale = new ScaleTransform(1, 1);
+            var transforms = new TransformGroup();
+            if (original != null) transforms.Children.Add(original);
+            transforms.Children.Add(scale);
+            container.RenderTransformOrigin = new System.Windows.Point(.5, .4);
+            container.RenderTransform = transforms;
+            DoubleAnimationUsingKeyFrames Press()
+            {
+                var animation = new DoubleAnimationUsingKeyFrames();
+                animation.KeyFrames.Add(new EasingDoubleKeyFrame(.9, KeyTime.FromTimeSpan(TimeSpan.FromMilliseconds(duration * .35)), new QuadraticEase { EasingMode = EasingMode.EaseOut }));
+                animation.KeyFrames.Add(new EasingDoubleKeyFrame(1, KeyTime.FromTimeSpan(TimeSpan.FromMilliseconds(duration)), new CubicEase { EasingMode = EasingMode.EaseOut }));
+                return animation;
+            }
+            try
+            {
+                scale.BeginAnimation(ScaleTransform.ScaleXProperty, Press());
+                scale.BeginAnimation(ScaleTransform.ScaleYProperty, Press());
+                await Task.Delay(TimeSpan.FromMilliseconds(duration));
+            }
+            finally
+            {
+                scale.BeginAnimation(ScaleTransform.ScaleXProperty, null);
+                scale.BeginAnimation(ScaleTransform.ScaleYProperty, null);
+                if (container.RenderTransform == transforms)
+                {
+                    container.RenderTransform = original;
+                    container.RenderTransformOrigin = origin;
+                }
+            }
+        }
 
         protected override void OnDragOver(System.Windows.DragEventArgs e)
         {

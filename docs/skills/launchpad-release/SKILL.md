@@ -39,3 +39,12 @@ Gitee upload API: POST /api/v5/repos/{owner}/{repo}/releases/{release_id}/attach
 ## Skill distribution
 
 The repository copy lives at docs/skills/launchpad-release. Copy the complete folder into the current agent's skill directory (normally ~/.codex/skills) when installing it for discovery; do not hard-code the original developer's username or workspace. Keep both copies in sync when updating this workflow. Validate with skill-creator's quick_validate.py when available.
+
+
+## Optional developer-kit delivery
+
+When the requested release includes a plugin development kit, package the complete `docs/skills/launchpad-plugin-development` folder together with `docs/PLUGIN_DEVELOPMENT.md` and the SDK. Preserve their relative paths. Add the kit ZIP to the release checksums before uploading. Do not include example plugin packages unless requested.
+
+If the user asks for example changes to remain local, make the publishable commit first, tag and push that exact commit, then keep example changes in a separate local commit/branch. Never push a descendant containing excluded files merely because the release tag points to an earlier commit. Check the remote-commit diff for excluded paths. Previously published example history remains on the server unless its removal is explicitly requested.
+
+WebView2 reference XML documentation is not a runtime dependency. Exclude it from publishes with `PublishReferencesDocumentationFiles=false`; the installer and updater intentionally reject unsupported file types. Tests use the current project TargetFramework output path, and setup fixtures must locate either flat or runtime/LaunchPad.dll layouts.

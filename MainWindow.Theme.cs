@@ -35,6 +35,7 @@ public partial class MainWindow
         _folderGlass.BeginAnimation(OpacityProperty,new System.Windows.Media.Animation.DoubleAnimation(
             _folderGlass.Opacity,profile.Material == "Frosted"?1:0,TimeSpan.FromMilliseconds(duration)));
         _ = _themeBackground.SetAsync(profile,duration);
+        _categoryPage?.SendContext();
     }
     private void OpenThemeCenter(object sender,RoutedEventArgs e)
     {

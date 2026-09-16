@@ -1,4 +1,44 @@
-﻿# LaunchPad v0.98
+# LaunchPad v0.98.1
+
+## 中文
+
+- **优化动画过渡效果**：改进拖拽排序、占位、归位与进入文件夹的衔接；增加预合并文件夹过渡，优化单条目文件夹解散动画。分类插件页面支持缓存、预热与加载过渡。
+- **增加并完善插件系统**：支持复用主程序 .NET 8 运行环境、独立窗口、底栏入口、统一 SVG 图标、快捷键、右键管理与同版／新版覆盖安装。新增声明式图标外观扩展和自定义分类页面，可按声明权限只读访问当前分类文件。
+- **完善插件与主题、备份的兼容性**：浅色／深色切换保留效果参数；导入插件主题先提示依赖并确认，插件缺失时使用记录的备用样式。备份包含插件程序、设置、快捷键与持久化数据，自动备份记录插件变化；恢复出厂设置覆盖插件和数据，保留备份点。
+- **提供插件开发教程与 AI skill**：附带可独立阅读的协议文档、打包工具和适合不同 AI 使用的开发说明。示例插件本次仅作本地 Git 提交，不随本次远程提交或 Release 附件发布。
+
+### 下载
+
+- `LaunchPad-v0.98.1-win-x64-setup.exe`：推荐，NSIS 单 EXE 离线安装或更新。
+- `LaunchPad-v0.98.1-win-x64.zip`：包含 .NET 运行环境的便携版。
+- `LaunchPad-v0.98.1-win-x64-framework-dependent.zip`：需 .NET 8 Desktop Runtime x64。
+- `LaunchPad-plugin-development-v0.98.1.zip`：插件开发教程、跨 AI skill、协议与打包工具，不包含示例插件安装包。
+
+支持 Windows 10 1809 / Windows 11 x64。分类网页插件需 Microsoft Edge WebView2 Runtime。使用增量包时由应用选择匹配的基线；不匹配时回退完整包。原有 v0.98 标签保留，本次正式发行使用 v0.98.1。
+
+旧应用备份可继续恢复；没有插件快照时保留现有插件。旧插件 API v1 保持兼容，未知未来能力不能在旧宿主执行。网页备份涵盖持久化存储，不包含 Cookie、临时会话或浏览器缓存；插件快照和静态素材各限 512 MiB，超限或写入冲突会明确报错，不生成不完整备份。原生插件是可信程序，进程隔离不是安全沙箱。
+
+## English
+
+- **Smoother transitions**: refine drag reordering, placeholders, return and folder-entry animations, including merge previews and one-item folder dissolution. Plugin category pages gain caching, environment warm-up and loading transitions.
+- **Expanded plugin system**: shared .NET 8 runtime, standalone windows, dock entries, themed SVG icons, shortcuts, context-menu management and same/new-version replacement. Declarative icon effects and custom category pages support extensibility, with permission-scoped read-only access to the current category's files.
+- **Theme and backup compatibility**: light/dark switching preserves effect parameters; theme imports confirm plugin dependencies, and missing effects use the recorded fallback. Backups include plugin code, settings, shortcuts and persistent data; automatic backups track plugin changes. Factory reset removes plugins and data while retaining backup points.
+- **Plugin development guide and AI skill**: portable documentation, protocol reference and packaging tools for different AI assistants. Updated example plugins are committed locally only, excluded from this remote source update and Release attachments.
+
+### Downloads
+
+- `LaunchPad-v0.98.1-win-x64-setup.exe`: recommended NSIS offline installer/updater.
+- `LaunchPad-v0.98.1-win-x64.zip`: portable package with .NET runtime.
+- `LaunchPad-v0.98.1-win-x64-framework-dependent.zip`: requires .NET 8 Desktop Runtime x64.
+- `LaunchPad-plugin-development-v0.98.1.zip`: tutorial, cross-AI skill, protocol and packaging tools; no example plugin packages.
+
+Windows 10 1809 / Windows 11 x64. Web category plugins require Microsoft Edge WebView2 Runtime. Bundled deltas are used only for matching baselines, with full-package fallback. The original v0.98 tag remains unchanged; this release is v0.98.1.
+
+Legacy backups remain readable and leave installed plugins intact when no plugin snapshot exists. Existing API v1 plugins remain supported; future features still require a compatible host. Browser backups include persistent storage, not cookies, temporary sessions or caches. Plugin snapshots and static assets are each limited to 512 MiB. Oversized or unstable snapshots fail explicitly instead of silently dropping data. Native plugins are trusted programs; process isolation is not a sandbox.
+
+---
+
+# LaunchPad v0.98
 
 ## 中文
 

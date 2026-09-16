@@ -13,6 +13,7 @@ public static class InputBehavior
 
     public static void SuppressNavigationHints(object sender, KeyEventArgs e)
     {
+        if(sender is Window window&&window.FindName("PluginPageHost") is FrameworkElement page&&page.IsKeyboardFocusWithin)return;
         var key = e.Key == Key.System ? e.SystemKey : e.Key;
         if (key is Key.Tab or Key.LeftAlt or Key.RightAlt) e.Handled = true;
     }

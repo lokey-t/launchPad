@@ -1,4 +1,4 @@
-﻿using System.Windows;
+using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
@@ -12,16 +12,23 @@ public static class IconAppearanceEditor
     public static bool Show(Window owner, ThemeProfile profile, AppItem entry = null)
     {
         var draft = profile.Copy(); string localColor = entry?.IconBackground; double? localOpacity = entry?.IconOpacity;
-        var window = new Window { Owner = owner, Title = AppLanguage.T("图标外观"), Width = 440, SizeToContent = SizeToContent.Height, WindowStartupLocation = WindowStartupLocation.CenterOwner, WindowStyle = WindowStyle.None, AllowsTransparency = true, Background = Brushes.Transparent, ShowInTaskbar = false, ResizeMode = ResizeMode.NoResize };
+        var window = new Window { Owner = owner, Title = AppLanguage.T("图标外观"), Width = 440, MaxHeight=SystemParameters.WorkArea.Height*.9, SizeToContent = SizeToContent.Height, WindowStartupLocation = WindowStartupLocation.CenterOwner, WindowStyle = WindowStyle.None, AllowsTransparency = true, Background = Brushes.Transparent, ShowInTaskbar = false, ResizeMode = ResizeMode.NoResize };
         window.Resources.MergedDictionaries.Add(new ResourceDictionary { Source = new Uri("pack://application:,,,/LaunchPad;component/Themes/ThemeCenter.xaml") });
-        var panel = new StackPanel(); var card = new Border { Padding = new Thickness(24), CornerRadius = new CornerRadius(18), Child = panel, BorderThickness = new Thickness(1) }; window.Content = card;
+        var panel = new StackPanel(); var card = new Border { Padding = new Thickness(24), CornerRadius = new CornerRadius(18), Child = new ScrollViewer{Content=panel,VerticalScrollBarVisibility=ScrollBarVisibility.Auto,HorizontalScrollBarVisibility=ScrollBarVisibility.Disabled}, BorderThickness = new Thickness(1) }; window.Content = card;
         WindowMaterialService.Attach(window, card, () => WindowMaterialService.ForWindow(owner, (Application.Current as App).Config)); InputBehavior.Apply(window);
         window.Loaded += (_, _) => MotionService.EnterDialog(window, (Application.Current as App).Config);
         TextBlock Label(string text) { var t = new TextBlock { Text = text, Margin = new Thickness(0, 8, 0, 8), TextWrapping = TextWrapping.Wrap }; t.SetResourceReference(TextBlock.ForegroundProperty, "TextPrimaryBrush"); panel.Children.Add(t); return t; }
         Button Button(string text, Action action) { var b = new Button { Content = text, Padding = new Thickness(10, 7, 10, 7), Margin = new Thickness(0, 4, 0, 4) }; b.SetResourceReference(Control.BackgroundProperty, "SubPanelBgBrush"); b.SetResourceReference(Control.ForegroundProperty, "TextPrimaryBrush"); b.SetResourceReference(Control.BorderBrushProperty, "BorderBrush"); b.Click += (_, _) => action(); panel.Children.Add(b); return b; }
         Label(entry == null ? AppLanguage.T("图标外观") : AppLanguage.T("图标外观")+" · " + entry.Name).FontSize = 20;
-        var preview = new IconSurface { Width = 58, Height = 58, CornerRadius = new CornerRadius(12), Margin = new Thickness(0, 12, 0, 16), Child = new TextBlock { Text = "◇", FontSize = 32, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center } }; panel.Children.Add(preview);
-        void Refresh() { var p = draft.Copy(); if (entry != null) { p.IconBackground = localColor ?? draft.IconBackground; p.IconOpacity = localOpacity ?? draft.IconOpacity; } preview.Profile = p; }
+        var previews = new List<IconSurface>();
+        var previewRow = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 12, 0, 16) };
+        foreach (var asset in new[] { "document", "photo", "music" })
+        {
+            var preview = new IconSurface { Width = 58, Height = 58, CornerRadius = new CornerRadius(12), Margin = new Thickness(10, 0, 10, 0), Child = ThemePreviewIcons.Create(asset, 54) };
+            previews.Add(preview); previewRow.Children.Add(preview);
+        }
+        panel.Children.Add(previewRow);
+        void Refresh() { var p = draft.Copy(); if (entry != null) { p.IconBackground = localColor ?? draft.IconBackground; p.IconOpacity = localOpacity ?? draft.IconOpacity; } foreach (var preview in previews) preview.Profile = p; }
         string Pick(string current) { using var dlg = new System.Windows.Forms.ColorDialog { FullOpen = true }; var c = ThemeService.Parse(current, "#FFFFFF"); dlg.Color = System.Drawing.Color.FromArgb(c.R, c.G, c.B); return dlg.ShowDialog() == System.Windows.Forms.DialogResult.OK ? $"#{dlg.Color.R:X2}{dlg.Color.G:X2}{dlg.Color.B:X2}" : null; }
 
         // 阴影设置子弹窗：拖动太阳决定方向与距离，滑块调节强度
@@ -39,7 +46,7 @@ public static class IconAppearanceEditor
             var canvas = new Canvas { Width = CanvasW, Height = CanvasH, ClipToBounds = true, Margin = new Thickness(0, 6, 0, 6) };
             var refCircle = new Ellipse { Width = MaxDist * 2, Height = MaxDist * 2, Stroke = new SolidColorBrush(Color.FromArgb(70, 128, 128, 128)), StrokeThickness = 1, StrokeDashArray = new DoubleCollection { 3, 3 }, Fill = Brushes.Transparent };
             canvas.Children.Add(refCircle); Canvas.SetLeft(refCircle, CanvasW / 2 - MaxDist); Canvas.SetTop(refCircle, CanvasH / 2 - MaxDist);
-            var icon = new Border { Width = IconSize, Height = IconSize, CornerRadius = new CornerRadius(12), Child = new TextBlock { Text = "◇", FontSize = 30, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center }, IsHitTestVisible = false };
+            var icon = new Border { Width = IconSize, Height = IconSize, CornerRadius = new CornerRadius(12), Child = ThemePreviewIcons.Create("document", IconSize - 4), IsHitTestVisible = false };
             icon.SetResourceReference(Border.BackgroundProperty, "SubPanelBgBrush");
             canvas.Children.Add(icon); Canvas.SetLeft(icon, CanvasW / 2 - IconSize / 2); Canvas.SetTop(icon, CanvasH / 2 - IconSize / 2);
             var sun = new Ellipse { Width = SunSize, Height = SunSize, Cursor = Cursors.Hand };
@@ -53,7 +60,7 @@ public static class IconAppearanceEditor
             double boxSize = config?.IconSize == "Small" ? 52 : config?.IconSize == "Large" ? 80 : 64;
             var previewHost = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(22, 0, 0, 0) };
             var previewTitle = new TextBlock { Text = "主界面效果", HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 0, 0, 10) }; previewTitle.SetResourceReference(TextBlock.ForegroundProperty, "TextSecondaryBrush"); previewHost.Children.Add(previewTitle);
-            var realPreview = new IconSurface { Width = boxSize, Height = boxSize, CornerRadius = new CornerRadius(boxSize * .19), Child = new TextBlock { Text = "◇", FontSize = boxSize * .5, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center } };
+            var realPreview = new IconSurface { Width = boxSize, Height = boxSize, CornerRadius = new CornerRadius(boxSize * .19), Child = ThemePreviewIcons.Create("document", boxSize - 4) };
             previewHost.Children.Add(realPreview);
             var subPreview = new TextBlock { Text = "拖动太阳或滑块实时更新", HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 10, 0, 0), FontSize = 11 }; subPreview.SetResourceReference(TextBlock.ForegroundProperty, "TextSecondaryBrush"); previewHost.Children.Add(subPreview);
             body.Children.Add(previewHost);
@@ -112,32 +119,66 @@ public static class IconAppearanceEditor
         if (entry == null)
         {
             Button noneBtn = null, shadowBtn = null, lineBtn = null;
+            var pluginButtons=new Dictionary<string,Button>();var pluginModes=new StackPanel();var effectParameters=new StackPanel();
             Button lineColor = null; TextBlock widthLabel = null; Slider width = null; TextBlock shadowSummary = null; Button shadowEdit = null;
             Label(AppLanguage.T("边框样式 · 点击切换"));
-            Button ModeButton(string text, string mode)
+            Button ModeButton(string text, string mode,StackPanel host=null)
             {
                 var swatch = new Border { Width = 18, Height = 18, CornerRadius = new CornerRadius(4), Background = new SolidColorBrush(Color.FromArgb(36, 0, 0, 0)), VerticalAlignment = VerticalAlignment.Center };
                 if (mode == "Shadow") swatch.Effect = new DropShadowEffect { Color = Colors.Black, Opacity = .35, BlurRadius = 5, ShadowDepth = 2, Direction = 270 };
                 if (mode == "Line") { swatch.BorderBrush = new SolidColorBrush(Color.FromArgb(120, 0, 0, 0)); swatch.BorderThickness = new Thickness(1.5); }
                 var content = new StackPanel { Orientation = Orientation.Horizontal };
-                content.Children.Add(swatch); content.Children.Add(new TextBlock { Text = " " + text, VerticalAlignment = VerticalAlignment.Center });
+                if(mode.StartsWith("plugin:")){var sample=draft.Copy();sample.IconBorderMode=mode;content.Children.Add(new IconSurface{Width=18,Height=18,CornerRadius=new CornerRadius(4),Profile=sample,Margin=new Thickness(3,0,3,0)});}else content.Children.Add(swatch); content.Children.Add(new TextBlock { Text = " " + text, VerticalAlignment = VerticalAlignment.Center });
                 var b = new Button { Content = content, Margin = new Thickness(0, 4, 0, 4), Padding = new Thickness(12, 8, 12, 8), HorizontalContentAlignment = HorizontalAlignment.Left };
                 b.SetResourceReference(Control.BackgroundProperty, "SubPanelBgBrush"); b.SetResourceReference(Control.ForegroundProperty, "TextPrimaryBrush"); b.SetResourceReference(Control.BorderBrushProperty, "BorderBrush");
-                b.Click += (_, _) => { draft.IconBorderMode = mode; SyncBorder(); Refresh(); };
-                panel.Children.Add(b); return b;
+                b.Click += (_, _) => { ThemePluginCompatibility.SelectMode(draft, mode); SyncBorder(); Refresh(); };
+                (host??panel).Children.Add(b); return b;
             }
             void StyleSelected(Button b, bool selected)
             {
                 if (selected) { b.SetResourceReference(Control.BackgroundProperty, "TabActiveBgBrush"); b.SetResourceReference(Control.ForegroundProperty, "TabActiveTextBrush"); b.BorderThickness = new Thickness(2); b.SetResourceReference(Control.BorderBrushProperty, "TabActiveTextBrush"); }
                 else { b.SetResourceReference(Control.BackgroundProperty, "SubPanelBgBrush"); b.SetResourceReference(Control.ForegroundProperty, "TextPrimaryBrush"); b.BorderThickness = new Thickness(1); b.SetResourceReference(Control.BorderBrushProperty, "BorderBrush"); }
             }
+            void RebuildEffectParameters()
+            {
+                effectParameters.Children.Clear();
+                if(PluginIconStyles.Current.Find(draft.IconBorderMode)?.Effect==null)return;
+                draft.IconEffects??=new();
+                if(!draft.IconEffects.TryGetValue(draft.IconBorderMode,out var options)||options==null)draft.IconEffects[draft.IconBorderMode]=options=new();
+                void Parameter(string title,double min,double max,double value,Action<double> changed)
+                {
+                    var text=new TextBlock{Margin=new Thickness(0,8,0,4)};text.SetResourceReference(TextBlock.ForegroundProperty,"TextPrimaryBrush");effectParameters.Children.Add(text);
+                    var slider=new Slider{Minimum=min,Maximum=max,Value=DeclarativeIconDrawing.Clamp(value,min,max,1),TickFrequency=.05,IsSnapToTickEnabled=true,IsMoveToPointEnabled=true,Margin=new Thickness(0,4,0,8),Style=(Style)window.FindResource("OpacitySlider")};
+                    void Caption()=>text.Text=AppLanguage.T(title)+$" · {slider.Value:P0}";
+                    slider.ValueChanged+=(_,_)=>{changed(slider.Value);Caption();Refresh();};Caption();effectParameters.Children.Add(slider);
+                }
+                Parameter("效果强度",0,1,options.Strength,v=>options.Strength=v);
+                Parameter("装饰线宽",.25,2,options.BorderScale,v=>options.BorderScale=v);
+                Parameter("动画速度",.25,2,options.Speed,v=>options.Speed=v);
+                var hint=new TextBlock{Text=AppLanguage.T("将鼠标移到预览图标上或按下，查看交互效果。"),TextWrapping=TextWrapping.Wrap,Margin=new Thickness(0,4,0,8)};hint.SetResourceReference(TextBlock.ForegroundProperty,"TextSecondaryBrush");effectParameters.Children.Add(hint);
+                var reset=new Button{Content=AppLanguage.T("恢复效果默认值"),Padding=new Thickness(10,7,10,7),Margin=new Thickness(0,4,0,8)};
+                reset.SetResourceReference(Control.BackgroundProperty,"SubPanelBgBrush");reset.SetResourceReference(Control.ForegroundProperty,"TextPrimaryBrush");reset.SetResourceReference(Control.BorderBrushProperty,"BorderBrush");
+                reset.Click+=(_,_)=>{draft.IconEffects.Remove(draft.IconBorderMode);RebuildEffectParameters();Refresh();};effectParameters.Children.Add(reset);
+            }
             void SyncBorder()
             {
-                StyleSelected(noneBtn, draft.IconBorderMode == "None"); StyleSelected(shadowBtn, draft.IconBorderMode == "Shadow"); StyleSelected(lineBtn, draft.IconBorderMode == "Line");
+                var visibleMode=ThemePluginCompatibility.VisibleMode(draft);
+                StyleSelected(noneBtn, visibleMode == "None"); StyleSelected(shadowBtn, visibleMode == "Shadow"); StyleSelected(lineBtn, visibleMode == "Line");
+                foreach(var choice in pluginButtons)StyleSelected(choice.Value,draft.IconBorderMode==choice.Key);
+                RebuildEffectParameters();
                 lineColor.Visibility = width.Visibility = widthLabel.Visibility = draft.IconBorderMode == "Line" ? Visibility.Visible : Visibility.Collapsed;
                 shadowEdit.Visibility = shadowSummary.Visibility = draft.IconBorderMode == "Shadow" ? Visibility.Visible : Visibility.Collapsed;
             }
             noneBtn = ModeButton(AppLanguage.T("无边框"), "None"); shadowBtn = ModeButton(AppLanguage.T("阴影边框"), "Shadow"); lineBtn = ModeButton(AppLanguage.T("直线边框"), "Line");
+            panel.Children.Add(pluginModes);panel.Children.Add(effectParameters);
+            void RebuildPluginModes()
+            {
+                pluginModes.Children.Clear();pluginButtons.Clear();
+                foreach(var style in PluginIconStyles.Current.Styles)pluginButtons[style.Mode]=ModeButton(AppLanguage.T(style.Name),style.Mode,pluginModes);
+            }
+            RebuildPluginModes();
+            EventHandler stylesChanged=(_,_)=>window.Dispatcher.BeginInvoke(new Action(()=>{if(!window.IsLoaded)return;RebuildPluginModes();SyncBorder();Refresh();}));
+            PluginIconStyles.Current.Changed+=stylesChanged;window.Closed+=(_,_)=>PluginIconStyles.Current.Changed-=stylesChanged;
             shadowEdit = Button(AppLanguage.T("修改阴影…"), () =>
             {
                 var (ok, dir, depth, strength) = OpenShadowEditor(draft.IconShadowDirection, draft.IconShadowDepth, draft.IconShadowStrength);
@@ -152,7 +193,7 @@ public static class IconAppearanceEditor
             width.ValueChanged += (_, _) => { draft.IconBorderWidth = width.Value; widthLabel.Text = string.Format(AppLanguage.T("线条宽度 · {0:0.#} px"),width.Value); Refresh(); };
             Button("恢复默认设置", () =>
             {
-                draft.IconBackground = "#FFFFFF"; draft.IconOpacity = 0; draft.IconBorderMode = "None"; draft.IconBorderColor = "#FFFFFF"; draft.IconBorderWidth = 1; draft.IconShadowDirection = 270; draft.IconShadowDepth = 3; draft.IconShadowStrength = .3;
+                draft.IconFallbackMode="None"; draft.IconEffects=new(); draft.IconBackground = "#FFFFFF"; draft.IconOpacity = 0; draft.IconBorderMode = "None"; draft.IconBorderColor = "#FFFFFF"; draft.IconBorderWidth = 1; draft.IconShadowDirection = 270; draft.IconShadowDepth = 3; draft.IconShadowStrength = .3;
                 opacity.Value = 0; width.Value = 1; shadowSummary.Text = ""; SyncBorder(); Refresh();
             });
             SyncBorder();
@@ -166,7 +207,7 @@ public static class IconAppearanceEditor
         Button(AppLanguage.T("保存"), () => window.DialogResult = true); Button(AppLanguage.T("取消"), () => window.DialogResult = false); Refresh();
         if (window.ShowDialog() != true) return false;
         if (entry != null) { entry.IconBackground = localColor; entry.IconOpacity = localOpacity; }
-        else { profile.IconBackground = draft.IconBackground; profile.IconOpacity = draft.IconOpacity; profile.IconBorderMode = draft.IconBorderMode; profile.IconBorderColor = draft.IconBorderColor; profile.IconBorderWidth = draft.IconBorderWidth; profile.IconShadowDirection = draft.IconShadowDirection; profile.IconShadowDepth = draft.IconShadowDepth; profile.IconShadowStrength = draft.IconShadowStrength; }
+        else { profile.IconBackground = draft.IconBackground; profile.IconOpacity = draft.IconOpacity; profile.IconBorderMode = draft.IconBorderMode; profile.IconBorderColor = draft.IconBorderColor; profile.IconBorderWidth = draft.IconBorderWidth; profile.IconShadowDirection = draft.IconShadowDirection; profile.IconShadowDepth = draft.IconShadowDepth; profile.IconShadowStrength = draft.IconShadowStrength; profile.IconEffects=draft.Copy().IconEffects; profile.IconFallbackMode=draft.IconFallbackMode; }
         return true;
     }
 }

@@ -1,4 +1,4 @@
-﻿# LaunchPad v0.98
+# LaunchPad v0.98.1
 
 **中文** · [English](README.en.md)
 
@@ -14,30 +14,30 @@
 | --- | --- |
 | ![主题中心](docs/screenshots/theme-center.png) | ![设置](docs/screenshots/settings.png) |
 
-## v0.98 更新
+## v0.98.1 更新
 
-- 新增实验性插件 API v1，支持安装、搜索扩展、右键操作与独立设置。
-- 文件夹只剩一个条目时自动解散，保留条目所在位置。
-- 优化开机自启：优先使用无延迟登录任务并保留回退，设置窗口延迟创建。
-- 插件、主题和备份文件使用不同角标；双击插件文件可直接导入。
+- 优化拖拽、文件夹及分类插件页面的动画过渡。
+- 完善插件系统：共享运行环境、独立窗口、底栏入口、快捷键、声明式外观与自定义分类页面。
+- 完善主题插件依赖、插件完整备份及旧备份兼容性。
+- [插件开发教程](docs/PLUGIN_DEVELOPMENT.md) · [跨 AI 开发 skill](docs/skills/launchpad-plugin-development/SKILL.md) · [完整更新说明](docs/releases/v0.98.1.md)
 
 ## 下载与运行
 
-当前源码版本为 v0.98。v0.98 安装包尚未发布，以下下载链接仍指向已发布的 v0.97.1。
+当前正式发行版为 v0.98.1，原有 v0.98 源码标签保留。
 
-从 [GitHub Releases](https://github.com/lokey-t/launchPad/releases/tag/v0.97.1) 或 [Gitee Releases](https://gitee.com/lokey-t/launchPad/releases/tag/v0.97.1) 下载：
+从 [GitHub Releases](https://github.com/lokey-t/launchPad/releases/tag/v0.98.1) 或 [Gitee Releases](https://gitee.com/lokey-t/launchPad/releases/tag/v0.98.1) 下载：
 
 | 发行包 | 说明 |
 | --- | --- |
-| `LaunchPad-v0.97.1-win-x64-setup.exe` | 推荐。单 EXE 离线安装，自带运行环境，可选目录；识别旧版并更新，保留配置和备份。 |
-| `LaunchPad-v0.97.1-win-x64.zip` | 便携完整版。包含 .NET 运行环境，解压后直接运行 `LaunchPad.exe`。 |
-| `LaunchPad-v0.97.1-win-x64-framework-dependent.zip` | 精简包，需要 .NET 8 Desktop Runtime（x64）。解压后保留整个文件夹运行。 |
+| `LaunchPad-v0.98.1-win-x64-setup.exe` | 推荐。单 EXE 离线安装，自带运行环境，可选目录；识别旧版并更新，保留配置和备份。 |
+| `LaunchPad-v0.98.1-win-x64.zip` | 便携完整版。包含 .NET 运行环境，解压后直接运行 `LaunchPad.exe`。 |
+| `LaunchPad-v0.98.1-win-x64-framework-dependent.zip` | 精简包，需要 .NET 8 Desktop Runtime（x64）。解压后保留整个文件夹运行。 |
 
-支持 Windows 10 / 11 x64。安装包可自动识别旧版本并更新，未注册且未运行的便携版需选择原目录；使用 ZIP 覆盖升级前，从托盘退出旧版本。默认 **Ctrl + Space** 呼出或隐藏，可在设置中修改。关闭主窗口后应用驻留托盘，通过托盘菜单彻底退出。
+支持 Windows 10 1809 / Windows 11 x64。安装包可自动识别旧版本并更新，未注册且未运行的便携版需选择原目录；使用 ZIP 覆盖升级前，从托盘退出旧版本。默认 **Ctrl + Space** 呼出或隐藏，可在设置中修改。关闭主窗口后应用驻留托盘，通过托盘菜单彻底退出。
 
 ## 功能
 
-NSIS 单 EXE 离线安装包约 45 MB，相比 v0.97 缩小约 65%，可从 GitHub 或 Gitee 下载。
+NSIS 单 EXE 离线安装包支持目录选择与旧版更新。分类网页插件需要 Microsoft Edge WebView2 Runtime。
 
 - **应用与文件夹**：拖入文件或快捷方式即可添加；支持搜索、单击或双击启动、右键修改显示名称和图标。重复导入通过 Toast 显示已有条目及分类。
 - **连续拖拽**：主网格和文件夹内有排序让位动画。直接放到文件夹即可移入；悬停后展开并选择位置。从文件夹拖出时自动收起，可继续移动。按 Esc 取消内部拖动。
@@ -107,4 +107,4 @@ dotnet publish LaunchPad.csproj -c Release -r win-x64 --self-contained true -p:P
 
 ## 实验性插件扩展
 
-当前源码新增插件 API v1（尚未包含在 v0.97.1 发行包中）：独立进程、按需搜索、文件右键菜单、主页快捷操作和插件设置。开发文档见 [插件开发](docs/PLUGINS.md)，SDK 位于 `PluginSdk/`，两个完整示例位于 `PluginExamples/`。插件是当前用户权限的原生程序，不是安全沙箱。
+v0.98.1 包含插件 API v1、共享 .NET 运行环境、独立窗口、快捷键、声明式外观与分类网页。参阅 [开发教程](docs/PLUGIN_DEVELOPMENT.md) 和 [开发 skill](docs/skills/launchpad-plugin-development/SKILL.md)，SDK 位于 `PluginSdk/`。本次新增示例插件仅作本地 Git 提交，不上传远程或 Release。原生插件以当前用户权限运行，进程隔离不是安全沙箱。

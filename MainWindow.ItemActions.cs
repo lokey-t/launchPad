@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.IO;
 using System.Linq;
 using System.Windows;
@@ -44,6 +44,7 @@ public partial class MainWindow
         {
             if (entry is AppFolder folder) OpenFolder(folder); else LaunchApp((AppItem)entry);
         }));
+        AddEntryFileActions(menu, entry);
         var move = new MenuItem { Header = AppLanguage.T("修改分类"), Icon = "⇄" };
         var owner = EntryMoveService.Owner(_app.Config, entry);
         foreach (var category in _app.Config.Categories)

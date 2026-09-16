@@ -1,8 +1,9 @@
-﻿<Project Sdk="Microsoft.NET.Sdk">
+<Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
-    <TargetFramework>net8.0-windows</TargetFramework>
+    <StartupObject>LaunchPad.Plugins.PluginWorker</StartupObject>
+    <TargetFramework>net8.0-windows10.0.17763.0</TargetFramework>
     <Nullable>disable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <UseWPF>true</UseWPF>
@@ -11,10 +12,11 @@
     <ApplicationIcon>Assets\app.ico</ApplicationIcon>
     <AssemblyName>LaunchPad</AssemblyName>
     <RootNamespace>LaunchPad</RootNamespace>
-    <Version>0.98</Version>
-    <AssemblyVersion>0.98.0.0</AssemblyVersion>
-    <FileVersion>0.98.0.0</FileVersion>
+    <Version>0.98.1</Version>
+    <AssemblyVersion>0.98.1.0</AssemblyVersion>
+    <FileVersion>0.98.1.0</FileVersion>
     <SatelliteResourceLanguages>zh-Hans;en</SatelliteResourceLanguages>
+    <PublishReferencesDocumentationFiles>false</PublishReferencesDocumentationFiles>
     <!-- WPF 通过 app.manifest 声明 PerMonitorV2 DPI，抑制 WinForms 分析器的重复建议 -->
     <NoWarn>$(NoWarn);WFAC010</NoWarn>
   </PropertyGroup>
@@ -34,7 +36,26 @@
   </ItemGroup>
 
   <ItemGroup>
+    <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.4191.47" />
     <Resource Include="Assets\app.ico" />
+    <Resource Include="Assets/ThemePreview/*.png" />
   </ItemGroup>
 
+  <!-- Publish only: the SDK apphost loads the CLR and managed application from runtime/. -->
+  <Target Name="OrganizePublishedApplication" AfterTargets="Publish"
+          Condition="'$(UseAppHost)' == 'true' and '$(PublishSingleFile)' != 'true' and '$(OrganizePublishLayout)' != 'false'">
+    <ItemGroup>
+      <_LayoutFile Include="$(PublishDir)**/*" Exclude="$(PublishDir)runtime/**/*;$(PublishDir)LaunchPad.exe" />
+    </ItemGroup>
+    <Move SourceFiles="@(_LayoutFile)" DestinationFiles="@(_LayoutFile->'$(PublishDir)runtime/%(RecursiveDir)%(Filename)%(Extension)')" />
+    <ItemGroup>
+      <_LayoutDirectory Include="$(PublishDir)%(_LayoutFile.RecursiveDir)" Condition="'%(_LayoutFile.RecursiveDir)' != ''" />
+    </ItemGroup>
+    <RemoveDir Directories="@(_LayoutDirectory)" />
+    <CreateAppHost AppHostSourcePath="$(AppHostSourcePath)"
+                   AppHostDestinationPath="$(PublishDir)LaunchPad.exe"
+                   AppBinaryName="runtime/LaunchPad.dll"
+                   IntermediateAssembly="$(PublishDir)runtime/LaunchPad.dll"
+                   WindowsGraphicalUserInterface="true" />
+  </Target>
 </Project>

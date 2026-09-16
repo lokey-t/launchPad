@@ -5,6 +5,7 @@ namespace LaunchPad.Services;
 /// <summary>Commit a move only when a drop is accepted; hovering never changes ownership.</summary>
 public static class EntryMoveService
 {
+    public static event Action<AppFolder, AppItem> FolderCollapsing;
     public static AppCategory Owner(LauncherConfig config, AppEntry entry) => config.Categories
         .FirstOrDefault(c => c.Entries.Contains(entry) || c.Entries.OfType<AppFolder>()
             .Any(f => entry is AppItem item && f.Items.Contains(item)));
@@ -71,6 +72,7 @@ public static class EntryMoveService
                 if (folder.Items.Count == 1)
                 {
                     var remaining = folder.Items[0];
+                    FolderCollapsing?.Invoke(folder, remaining);
                     folder.Items.Clear();
                     category.Entries[index] = remaining;
                     if (global >= 0) config.GlobalOrder[global] = remaining.Id;

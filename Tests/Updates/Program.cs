@@ -96,8 +96,39 @@ class Program
         Assert(prepared.Files.Count==1,"no manifest uses full fallback and release-wide checksum instead of installer checksum");
         UpdateService.DeleteStage(prepared.Directory);
         await Bundles(service,handler,install,files,exe,dll,fullOffer,archive);
+        await OrganizedLayout(service,handler,exe,dll);
         await Installer(false); await Installer(true);
         Console.WriteLine("ALL UPDATE CHECKS PASSED. Isolated files: "+Root);
+    }
+    static async Task OrganizedLayout(UpdateService service, Handler handler, byte[] exe, byte[] dll)
+    {
+        string root=Path.Combine(Root,"organized"); Directory.CreateDirectory(root);
+        byte[] baseline=File.ReadAllBytes(typeof(UpdateBaselineFixture).Assembly.Location);
+        File.WriteAllBytes(Path.Combine(root,"LaunchPad.exe"),exe);
+        File.WriteAllBytes(Path.Combine(root,"LaunchPad.dll"),baseline);
+        byte[] Zip(bool full) { using var memory=new MemoryStream(); using(var zip=new ZipArchive(memory,ZipArchiveMode.Create,true)) {
+            if(full) { using var output=zip.CreateEntry("LaunchPad.exe").Open(); output.Write(exe); }
+            using var assembly=zip.CreateEntry("runtime/LaunchPad.dll").Open(); assembly.Write(dll);
+        } return memory.ToArray(); }
+        var archive=Zip(true); var delta=Zip(false);
+        var files=new List<UpdateFile>{FileEntry("LaunchPad.exe",exe),FileEntry("runtime/LaunchPad.dll",dll)};
+        var manifest=new UpdateManifest {Format=2,Version=UpdateService.CurrentVersion.ToString(),BaseVersion="0.1.0.0",Runtime=UpdateService.Runtime,Flavor=UpdateService.Flavor,Files=files,
+            Bundle=new(){Asset="LaunchPad-delta-layout.zip",Size=delta.Length,Sha256=Hash(delta),Paths=new(){"runtime/LaunchPad.dll"}}};
+        string prefix="https://github.com/lokey-t/launchPad/releases/download/vtest/";
+        string name=$"LaunchPad-v{UpdateService.DisplayVersion(UpdateService.CurrentVersion)}-{UpdateService.Runtime}"+(UpdateService.Flavor=="framework-dependent"?"-framework-dependent":"")+".zip";
+        var offer=new UpdateOffer(UpdateService.CurrentVersion,new(){new("GitHub","vtest",UpdateService.CurrentVersion,"",new(){
+            new(UpdateService.BundleManifestName,prefix+UpdateService.BundleManifestName,null), new(manifest.Bundle.Asset,prefix+manifest.Bundle.Asset,null),new(name,prefix+name,"sha256:"+Hash(archive))},0)});
+        handler.Respond=url=>url.EndsWith(".json")?Json(manifest):Data(url.EndsWith(manifest.Bundle.Asset)?delta:archive);
+        foreach(bool nested in new[]{false,true}) {
+            if(nested) { Directory.CreateDirectory(Path.Combine(root,"runtime")); File.WriteAllBytes(Path.Combine(root,"runtime/LaunchPad.dll"),baseline); File.WriteAllText(Path.Combine(root,"LaunchPad.dll"),"stale old assembly"); }
+            handler.Requests.Clear();
+            var prepared=await service.PrepareAsync(offer,root,false,null,CancellationToken.None);
+            Assert(prepared.Files.Single().Path=="runtime/LaunchPad.dll" && handler.Requests.Any(u=>u.EndsWith(manifest.Bundle.Asset)),nested?"organized baseline delta ignores old root assembly":"flat baseline migrates to organized layout via delta");
+            UpdateService.DeleteStage(prepared.Directory);
+        }
+        var full=await service.PrepareAsync(offer,root,true,null,CancellationToken.None);
+        Assert(UpdateService.Hash(Path.Combine(full.Directory,"runtime/LaunchPad.dll")).Equals(Hash(dll),StringComparison.OrdinalIgnoreCase),"organized full ZIP verifies nested assembly version");
+        UpdateService.DeleteStage(full.Directory);
     }
     static async Task Bundles(UpdateService service, Handler handler, string install, List<UpdateFile> files, byte[] exe, byte[] dll, UpdateOffer fullOffer, byte[] fullZip)
     {

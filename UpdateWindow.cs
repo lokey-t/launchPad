@@ -99,13 +99,13 @@ public sealed class UpdateWindow : Window
                 if (p.Source.Length > 0) _status.Text = string.Format(T("正在通过 {0} 下载并校验更新…"),p.Source);
             });
             // Hashing and decompression run off the dispatcher so the dialog remains responsive.
-            prepared = await Task.Run(()=>_service.PrepareAsync(_offer,AppContext.BaseDirectory,!UpdateService.SupportsIncremental(_offer),progress,_download.Token));
+            prepared = await Task.Run(()=>_service.PrepareAsync(_offer,ApplicationLayout.InstallDirectory,!UpdateService.SupportsIncremental(_offer),progress,_download.Token));
             _download.Token.ThrowIfCancellationRequested();
             if (prepared.Files.Count == 0) { _status.Text = T("程序文件已是最新状态。"); return; }
             _installing = true; _later.IsEnabled = false;
             _status.Text = T("校验完成，正在准备重启…");
             if (!ConfigService.Save(_app.Config)) throw new IOException("UpdateSaveFailed");
-            await UpdateService.StartInstaller(prepared,AppContext.BaseDirectory);
+            await UpdateService.StartInstaller(prepared,ApplicationLayout.InstallDirectory);
             await File.WriteAllTextAsync(System.IO.Path.Combine(prepared.Directory,"go"),"go");
             prepared = null; _app.ExitApp();
         }
