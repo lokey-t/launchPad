@@ -1,4 +1,4 @@
-﻿// ============================================================
+// ============================================================
 // LaunchPad - 主网格拖拽排序与外部拖入 (partial class)
 // 从 MainWindow.xaml.cs 按职责拆分，编译结果与原合并版完全等价。
 // ============================================================
@@ -203,7 +203,7 @@ namespace LaunchPad
 								TranslateTransform translateTransform = new TranslateTransform(num, num2);
 								frameworkElement.RenderTransformOrigin = new System.Windows.Point(0.0, 0.0);
 								frameworkElement.RenderTransform = translateTransform;
-								QuadraticEase easingFunction = new QuadraticEase();
+								var easingFunction = MotionService.Easing(_app.Config);
 								translateTransform.BeginAnimation(TranslateTransform.XProperty, new DoubleAnimation(num, 0.0, TimeSpan.FromMilliseconds(MotionService.Duration(_app.Config, 210)))
 								{
 									EasingFunction = easingFunction

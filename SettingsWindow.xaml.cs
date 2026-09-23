@@ -100,7 +100,8 @@ public partial class SettingsWindow : Window
         AnimationOff.IsChecked = c.AnimationMode == "Off";
         AnimationFast.IsChecked = c.AnimationMode == "Fast";
         AnimationBalanced.IsChecked = c.AnimationMode == "Balanced";
-        AnimationOptimized.IsChecked = c.AnimationMode == "Optimized";
+        AnimationOptimized.IsChecked = c.AnimationMode is "Optimized" or "Smooth";
+        AnimationDescription.Text = DescribeAnimation(c.AnimationMode);
         FolderHoverDelay.Value = c.FolderHoverSeconds;
         CategoryHoverDelay.Value = c.CategoryHoverSeconds;
         ShowThemeButtonToggle.IsChecked=c.ShowThemeButton;
@@ -300,14 +301,16 @@ public partial class SettingsWindow : Window
     {
         if (_refreshing || (sender as RadioButton)?.Tag is not string mode) return;
         _app.Config.AnimationMode = mode;
-        AnimationDescription.Text = mode switch
-        {
-            "Off" => "即时切换，无过渡动画。",
-            "Fast" => "缩短过渡时间，让操作更利落。",
-            "Optimized" => "更柔和的减速曲线，强调连续、舒展的运动。",
-            _ => AppLanguage.T("兼顾响应速度与视觉连续性。")
-        };
+        AnimationDescription.Text = DescribeAnimation(mode);
     }
+
+    private static string DescribeAnimation(string mode) => mode switch
+        {
+            "Off" => AppLanguage.T("即时切换，无过渡动画。"),
+            "Fast" => AppLanguage.T("基准时长的70%，线性过渡。"),
+            "Smooth" or "Optimized" => AppLanguage.T("基准时长的150%，柔和缓动。"),
+            _ => AppLanguage.T("基准时长，柔和缓动。")
+        };
 
     private void HoverDelay_Changed(object sender, RoutedPropertyChangedEventArgs<double> e)
     {

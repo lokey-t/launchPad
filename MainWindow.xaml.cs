@@ -350,6 +350,7 @@ namespace LaunchPad
 		{
 			_app = app;
 			InitializeComponent();
+            InitializeFileSearch();
 			InitializeThemeBackground();
             CategoryStrip.LostMouseCapture+=(_,e)=> { if(e.OriginalSource==CategoryStrip && _panPressed) EndCategoryPan(false); };
             // 内容可滚动时在底部信息条上方显示轻微阴影，滚动条消失时淡出
@@ -472,10 +473,10 @@ namespace LaunchPad
 			var slide = new TranslateTransform();
             GridScroll.RenderTransform = slide;
             double duration = MotionService.Duration(_app.Config, 230);
-            slide.BeginAnimation(TranslateTransform.XProperty, new DoubleAnimation(direction * 28, 0, TimeSpan.FromMilliseconds(duration)) { EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut } });
+            slide.BeginAnimation(TranslateTransform.XProperty, new DoubleAnimation(direction * 28, 0, TimeSpan.FromMilliseconds(duration)) { EasingFunction = MotionService.Easing(_app.Config) });
             DoubleAnimation animation = new DoubleAnimation(0.0, 1.0, TimeSpan.FromMilliseconds(duration))
 			{
-				EasingFunction = new QuadraticEase()
+				EasingFunction = MotionService.Easing(_app.Config)
 			};
 			IconGrid.BeginAnimation(UIElement.OpacityProperty, animation);
 		}
@@ -774,6 +775,7 @@ namespace LaunchPad
 		{
 			if (e.Key == Key.Escape)
 			{
+                if (FileSearchPanel.IsVisible) { SearchBox.Clear(); e.Handled = true; return; }
                 if (_dragging) { EndDragSession(); e.Handled = true; return; }
 				if (IsFolderOpen)
 				{
@@ -803,6 +805,7 @@ namespace LaunchPad
             RefreshCategoryPage();
 			string q = SearchBox.Text.Trim();
             QueuePluginSearch(q);
+            QueueFileSearch(q);
 			if (q.Length == 0)
 			{
 				if (_activeTab != null)
@@ -812,7 +815,7 @@ namespace LaunchPad
 			}
 			else
 			{
-				IconGrid.ItemsSource = new ObservableCollection<AppEntry>(_activeList.Where((AppEntry x) => x.Name.Contains(q, StringComparison.OrdinalIgnoreCase)));
+                IconGrid.ItemsSource = _activeList;
 			}
 		}
 
@@ -1063,7 +1066,8 @@ namespace LaunchPad
         {
             double duration = MotionService.Duration(_app.Config, 160);
             if (duration <= 0 || !IsVisible) return;
-            var container = (IsFolderOpen ? FolderItems.ItemContainerGenerator.ContainerFromItem(item) : null) as FrameworkElement
+            var container = (FileSearchPanel.IsVisible ? AddedSearchResults.ItemContainerGenerator.ContainerFromItem(item) : null) as FrameworkElement
+                ?? (IsFolderOpen ? FolderItems.ItemContainerGenerator.ContainerFromItem(item) : null) as FrameworkElement
                 ?? IconGrid.ItemContainerGenerator.ContainerFromItem(item) as FrameworkElement;
             if (container == null) return;
             var original = container.RenderTransform;
@@ -1077,8 +1081,8 @@ namespace LaunchPad
             DoubleAnimationUsingKeyFrames Press()
             {
                 var animation = new DoubleAnimationUsingKeyFrames();
-                animation.KeyFrames.Add(new EasingDoubleKeyFrame(.9, KeyTime.FromTimeSpan(TimeSpan.FromMilliseconds(duration * .35)), new QuadraticEase { EasingMode = EasingMode.EaseOut }));
-                animation.KeyFrames.Add(new EasingDoubleKeyFrame(1, KeyTime.FromTimeSpan(TimeSpan.FromMilliseconds(duration)), new CubicEase { EasingMode = EasingMode.EaseOut }));
+                animation.KeyFrames.Add(new EasingDoubleKeyFrame(.9, KeyTime.FromTimeSpan(TimeSpan.FromMilliseconds(duration * .35)), MotionService.Easing(_app.Config)));
+                animation.KeyFrames.Add(new EasingDoubleKeyFrame(1, KeyTime.FromTimeSpan(TimeSpan.FromMilliseconds(duration)), MotionService.Easing(_app.Config)));
                 return animation;
             }
             try

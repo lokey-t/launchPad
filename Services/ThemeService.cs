@@ -110,7 +110,7 @@ public static class ThemeService
             var start = previous?.Color ?? pair.Value;
             var next = new SolidColorBrush(pair.Value);
             if (milliseconds > 0 && start != pair.Value)
-                next.BeginAnimation(SolidColorBrush.ColorProperty, new ColorAnimation(start,pair.Value,TimeSpan.FromMilliseconds(milliseconds)) { EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut } });
+                next.BeginAnimation(SolidColorBrush.ColorProperty, new ColorAnimation(start,pair.Value,TimeSpan.FromMilliseconds(milliseconds)) { EasingFunction = MotionService.Easing((System.Windows.Application.Current as App)?.Config) });
             resources[pair.Key] = next;
         }
         Color Alpha(Color color,byte alpha) { color.A=alpha; return color; }
@@ -126,7 +126,7 @@ public static class ThemeService
             {
                 var stop=new GradientStop(targets[i],offsets[i]);
                 if(milliseconds>0 && old?.GradientStops.Count==targets.Length)
-                    stop.BeginAnimation(GradientStop.ColorProperty,new ColorAnimation(old.GradientStops[i].Color,targets[i],TimeSpan.FromMilliseconds(milliseconds)));
+                    stop.BeginAnimation(GradientStop.ColorProperty,new ColorAnimation(old.GradientStops[i].Color,targets[i],TimeSpan.FromMilliseconds(milliseconds)) { EasingFunction=LaunchPad.Services.MotionService.Easing((System.Windows.Application.Current as LaunchPad.App)?.Config) });
                 gradient.GradientStops.Add(stop);
             }
             resources[key]=gradient;

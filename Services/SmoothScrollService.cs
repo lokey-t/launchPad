@@ -73,7 +73,7 @@ public static class SmoothScrollService
             double duration=MotionService.Duration((System.Windows.Application.Current as App)?.Config,150);
             if(duration<=0) { SetValue(PositionProperty,target); return; }
             Active=true;
-            var animation=new DoubleAnimation(current,target,TimeSpan.FromMilliseconds(duration)) { EasingFunction=new CubicEase { EasingMode=EasingMode.EaseOut } };
+            var animation=new DoubleAnimation(current,target,TimeSpan.FromMilliseconds(duration)) { EasingFunction=MotionService.Easing((System.Windows.Application.Current as App)?.Config) };
             animation.Completed+=(_,_)=>Active=false;
             BeginAnimation(PositionProperty,animation);
         }

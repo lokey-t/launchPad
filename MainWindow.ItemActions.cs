@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.IO;
 using System.Linq;
 using System.Windows;
@@ -142,7 +142,7 @@ public partial class MainWindow
         }
         _toastText.Text = message;
         _toast.Visibility = Visibility.Visible;
-        _toast.BeginAnimation(UIElement.OpacityProperty, new DoubleAnimation(0,1,TimeSpan.FromMilliseconds(MotionService.Duration(_app.Config,160))));
+        _toast.BeginAnimation(UIElement.OpacityProperty, new DoubleAnimation(0,1,TimeSpan.FromMilliseconds(MotionService.Duration(_app.Config,160))) { EasingFunction=LaunchPad.Services.MotionService.Easing((System.Windows.Application.Current as LaunchPad.App)?.Config) });
         _toastTimer.Stop(); _toastTimer.Start();
     }
 }

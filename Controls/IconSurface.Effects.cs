@@ -68,7 +68,7 @@ public sealed partial class IconSurface
         if(_declaration==null||_effectFailed||!IsVisible||!IsLoaded)return;
         double duration=MotionService.Duration((Application.Current as App)?.Config,_declaration.PulseDuration)/DeclarativeIconDrawing.Clamp(EffectOptions.Speed,.25,2,1);
         if(duration<=0||_declaration.PulseOpacity>=1)return;
-        BeginAnimation(PulseProgressProperty,new DoubleAnimation(1,_declaration.PulseOpacity,TimeSpan.FromMilliseconds(duration)){AutoReverse=true,RepeatBehavior=RepeatBehavior.Forever,EasingFunction=new SineEase{EasingMode=EasingMode.EaseInOut}});
+        BeginAnimation(PulseProgressProperty,new DoubleAnimation(1,_declaration.PulseOpacity,TimeSpan.FromMilliseconds(duration)){AutoReverse=true,RepeatBehavior=RepeatBehavior.Forever,EasingFunction=MotionService.Easing((Application.Current as App)?.Config)});
     }
     private void StopEffectMotion()
     {

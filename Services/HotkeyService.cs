@@ -99,8 +99,14 @@ public sealed class HotkeyService : IDisposable
     {
         if (msg == NativeMethods.WM_HOTKEY && _handlers.TryGetValue((int)wParam, out var handler))
         {
-            handler?.Invoke();
             handled = true;
+            // Leave the native message callback before creating or showing WPF windows.
+            var id = (int)wParam;
+            _source.Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.Normal, new Action(() =>
+            {
+                if (_handlers.TryGetValue(id, out var current) && current == handler)
+                    current();
+            }));
         }
         return IntPtr.Zero;
     }

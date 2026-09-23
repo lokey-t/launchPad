@@ -28,7 +28,7 @@ public partial class App
         host.Closed += (_,_) => { closed=true; menu.IsOpen=false; if (_trayMenuHost == host) _trayMenuHost=null; };
         host.Show(); host.Activate(); menu.IsOpen = true;
         double duration = MotionService.Duration(Config,140);
-        if (duration > 0) menu.BeginAnimation(UIElement.OpacityProperty,new DoubleAnimation(0,1,TimeSpan.FromMilliseconds(duration)));
+        if (duration > 0) menu.BeginAnimation(UIElement.OpacityProperty,new DoubleAnimation(0,1,TimeSpan.FromMilliseconds(duration)) { EasingFunction=LaunchPad.Services.MotionService.Easing((System.Windows.Application.Current as LaunchPad.App)?.Config) });
     }
 
     private ContextMenu CreateTrayMenu()

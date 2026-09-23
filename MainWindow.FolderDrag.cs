@@ -1,4 +1,4 @@
-﻿// ============================================================
+// ============================================================
 // LaunchPad - 文件夹内拖拽排序 (partial class)
 // 从 MainWindow.xaml.cs 按职责拆分，编译结果与原合并版完全等价。
 // ============================================================
@@ -417,12 +417,12 @@ namespace LaunchPad
 			fe.RenderTransform = tt;
 			var animX = new DoubleAnimation(dx, TimeSpan.FromMilliseconds(MotionService.Duration(_app.Config, 220)))
 			{
-				EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut },
+				EasingFunction = MotionService.Easing(_app.Config),
 				FillBehavior = FillBehavior.HoldEnd
 			};
 			var animY = new DoubleAnimation(dy, TimeSpan.FromMilliseconds(MotionService.Duration(_app.Config, 220)))
 			{
-				EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut },
+				EasingFunction = MotionService.Easing(_app.Config),
 				FillBehavior = FillBehavior.HoldEnd
 			};
 			tt.BeginAnimation(TranslateTransform.XProperty, animX);

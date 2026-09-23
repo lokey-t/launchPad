@@ -68,6 +68,42 @@ public static class IconService
         return icon;
     }
 
+    private static readonly Dictionary<string, ImageSource> SystemCache = new(StringComparer.OrdinalIgnoreCase);
+    private static readonly SemaphoreSlim SystemIconGate = new(1, 1);
+
+    // Keep Shell work off the UI thread; use the original path so folder and shortcut custom icons survive.
+    public static async Task<ImageSource> GetSystemIconAsync(string path, CancellationToken cancellationToken)
+    {
+        await SystemIconGate.WaitAsync(cancellationToken);
+        try
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            if (SystemCache.TryGetValue(path, out var cached)) return cached;
+            var image = await Task.Run(() => ExtractSystemIcon(path), cancellationToken);
+            cancellationToken.ThrowIfCancellationRequested();
+            if (SystemCache.Count >= 512) SystemCache.Clear();
+            if (image != null) SystemCache[path] = image;
+            return image;
+        }
+        finally { SystemIconGate.Release(); }
+    }
+
+    private static ImageSource ExtractSystemIcon(string path)
+    {
+        var info = new NativeMethods.SHFILEINFO();
+        try
+        {
+            NativeMethods.SHGetFileInfo(path, 0, ref info, (uint)Marshal.SizeOf(info),
+                NativeMethods.SHGFI_ICON | NativeMethods.SHGFI_LARGEICON);
+            if (info.hIcon == IntPtr.Zero) return null;
+            var image = Imaging.CreateBitmapSourceFromHIcon(info.hIcon, Int32Rect.Empty, BitmapSizeOptions.FromEmptyOptions());
+            image.Freeze();
+            return image;
+        }
+        catch { return null; }
+        finally { if (info.hIcon != IntPtr.Zero) NativeMethods.DestroyIcon(info.hIcon); }
+    }
+
     private static ImageSource CreateDirectoryIcon()
     {
         // Vector artwork stays crisp at every icon size and is composed inside the existing themed tile.

@@ -28,7 +28,7 @@ public partial class MainWindow
         _mergePreviewItem = _dropMergeApp; _mergePreviewVisual = visual; _mergePreviewSource = source;
         AnimateMorph(visual, .65, 1, 0, 1);
         source.BeginAnimation(UIElement.OpacityProperty, new DoubleAnimation(source.Opacity, 0,
-            TimeSpan.FromMilliseconds(MotionService.Duration(_app.Config, 180))));
+            TimeSpan.FromMilliseconds(MotionService.Duration(_app.Config, 180))) { EasingFunction=LaunchPad.Services.MotionService.Easing((System.Windows.Application.Current as LaunchPad.App)?.Config) });
     }
 
     private void ClearMergePreview(bool animate)
@@ -55,7 +55,7 @@ public partial class MainWindow
         visual.RenderTransformOrigin = new Point(.5, .5); visual.RenderTransform = scale;
         scale.BeginAnimation(ScaleTransform.ScaleXProperty, new DoubleAnimation(fromScale, toScale, duration) { EasingFunction = MotionService.Easing(_app.Config) });
         scale.BeginAnimation(ScaleTransform.ScaleYProperty, new DoubleAnimation(fromScale, toScale, duration) { EasingFunction = MotionService.Easing(_app.Config) });
-        var opacity = new DoubleAnimation(fromOpacity, toOpacity, duration);
+        var opacity = new DoubleAnimation(fromOpacity, toOpacity, duration) { EasingFunction=LaunchPad.Services.MotionService.Easing((System.Windows.Application.Current as LaunchPad.App)?.Config) };
         opacity.Completed += (_, _) => { visual.Opacity = toOpacity; visual.BeginAnimation(UIElement.OpacityProperty, null); completed?.Invoke(); };
         visual.BeginAnimation(UIElement.OpacityProperty, opacity);
     }

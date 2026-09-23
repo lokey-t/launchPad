@@ -42,6 +42,39 @@
         </Style>
         <conv:IconConverter x:Key="IconConv" />
         <conv:CountToBadgeVisibilityConverter x:Key="BadgeVisConv" />
+        <DataTemplate x:Key="AddedSearchIconTemplate">
+            <Button Width="94" Height="100" Margin="0,0,8,8" Padding="6" Style="{StaticResource PluginResultButtonStyle}"
+                    PreviewKeyDown="SearchResult_KeyDown" Click="AddedSearchResult_Click" ToolTip="{Binding Path}" Tag="{Binding}">
+                <StackPanel HorizontalAlignment="Center">
+                    <controls:IconSurface Width="52" Height="52" CornerRadius="12" Padding="5" loc:IconHoverMotion.Enabled="True">
+                        <Image Stretch="Uniform"><Image.Source><MultiBinding Converter="{StaticResource IconConv}"><Binding/><Binding Path="CustomIconPath"/></MultiBinding></Image.Source></Image>
+                    </controls:IconSurface>
+                    <TextBlock Text="{Binding Name}" Width="78" FontSize="11" TextAlignment="Center" TextTrimming="CharacterEllipsis" Margin="0,7,0,0" Foreground="{DynamicResource TextPrimaryBrush}"/>
+                </StackPanel>
+            </Button>
+        </DataTemplate>
+        <DataTemplate x:Key="FileSearchResultTemplate">
+            <Button Style="{StaticResource PluginResultButtonStyle}" PreviewKeyDown="SearchResult_KeyDown" Click="SearchResult_Click"
+                    HorizontalContentAlignment="Stretch" Padding="12,10" Margin="0,0,0,6"
+                    ToolTip="{Binding Path}">
+                <Grid>
+                    <Grid.ColumnDefinitions><ColumnDefinition Width="34"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                    <Grid Width="24" Height="24" HorizontalAlignment="Left" VerticalAlignment="Center">
+                        <TextBlock Text="{Binding Glyph}" FontFamily="Segoe MDL2 Assets" FontSize="19" VerticalAlignment="Center" Foreground="{DynamicResource TextSecondaryBrush}">
+                            <TextBlock.Style><Style TargetType="TextBlock"><Setter Property="Visibility" Value="Collapsed"/><Style.Triggers><DataTrigger Binding="{Binding Icon}" Value="{x:Null}"><Setter Property="Visibility" Value="Visible"/></DataTrigger></Style.Triggers></Style></TextBlock.Style>
+                        </TextBlock>
+                        <Image Source="{Binding Icon}" Stretch="Uniform" RenderOptions.BitmapScalingMode="HighQuality"/>
+                    </Grid>
+                    <Grid Grid.Column="1">
+                        <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+                        <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                        <TextBlock Text="{Binding Name}" FontSize="13" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource TextPrimaryBrush}"/>
+                        <TextBlock Grid.Column="1" Text="{Binding Details}" FontSize="10.5" Margin="14,2,0,0" Foreground="{DynamicResource TextHintBrush}"/>
+                        <TextBlock Grid.Row="1" Grid.ColumnSpan="2" Text="{Binding Path}" FontSize="11" Margin="0,5,0,0" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource TextSecondaryBrush}"/>
+                    </Grid>
+                </Grid>
+            </Button>
+        </DataTemplate>
 
         <!-- 应用格子：图标 + 名称 -->
         <DataTemplate DataType="{x:Type models:AppItem}">
@@ -53,7 +86,7 @@
                     <ContextMenu Opened="EntryMenu_Opened" />
                 </Border.ContextMenu>
                 <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
-                    <controls:IconSurface Width="{Binding IconBox, RelativeSource={RelativeSource AncestorType=Window}}"
+                    <controls:IconSurface loc:IconHoverMotion.Enabled="True" Width="{Binding IconBox, RelativeSource={RelativeSource AncestorType=Window}}"
                             Height="{Binding IconBox, RelativeSource={RelativeSource AncestorType=Window}}"
                             CornerRadius="12"  Padding="5">
                         <!-- 图标不裁剪：由容器约束，超出格子时按比例缩放完整显示 -->
@@ -77,7 +110,7 @@
                     <ContextMenu Opened="EntryMenu_Opened" />
                 </Border.ContextMenu>
                 <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
-                    <controls:IconSurface x:Name="FolderGlyph" Width="{Binding TileIconInner, RelativeSource={RelativeSource AncestorType=Window}}"
+                    <controls:IconSurface x:Name="FolderGlyph" loc:IconHoverMotion.Enabled="True" Width="{Binding TileIconInner, RelativeSource={RelativeSource AncestorType=Window}}"
                             Height="{Binding TileIconInner, RelativeSource={RelativeSource AncestorType=Window}}"
                             CornerRadius="10"  Padding="3">
                         <!-- 图标不裁剪：由容器约束，超出时按比例缩放完整显示 -->
@@ -134,7 +167,7 @@
                     <!-- 图标块 + 名称：与应用格子同构（垂直居中、名称距图标 5px），
                          2×2 缩略块尺寸 = IconBox，保证文件夹名与应用名在同一水平线 -->
                     <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
-                      <Grid Width="{Binding IconBox, RelativeSource={RelativeSource AncestorType=Window}}"
+                      <Grid loc:IconHoverMotion.Enabled="True" Width="{Binding IconBox, RelativeSource={RelativeSource AncestorType=Window}}"
                             Height="{Binding IconBox, RelativeSource={RelativeSource AncestorType=Window}}">
                         <ItemsControl x:Name="FItems" ItemsSource="{Binding ThumbItems}"
                                       ItemTemplate="{StaticResource FolderThumbTemplate}"
@@ -273,13 +306,13 @@
                                 <ColumnDefinition Width="Auto" />
                                 <ColumnDefinition Width="*" />
                             </Grid.ColumnDefinitions>
-                            <TextBlock Text="🔍" FontSize="12" Foreground="{DynamicResource TextHintBrush}"
+                    <TextBlock Text="🔍" FontSize="12" Foreground="{DynamicResource TextHintBrush}"
                                        Margin="10,0,4,0" VerticalAlignment="Center" />
                             <TextBox x:Name="SearchBox" Grid.Column="1" Background="Transparent"
                                      BorderThickness="0" Foreground="{DynamicResource TextPrimaryBrush}"
                                      FontSize="12" VerticalContentAlignment="Center"
                                      TextChanged="SearchBox_TextChanged" />
-                            <TextBlock Grid.Column="1" Text="{loc:Loc '搜索应用'}" FontSize="12"
+                            <TextBlock Grid.Column="1" Text="{loc:Loc '搜索应用和电脑文件'}" FontSize="12"
                                        Foreground="{DynamicResource TextHintBrush}"
                                        VerticalAlignment="Center" IsHitTestVisible="False">
                                 <TextBlock.Style>
@@ -355,7 +388,6 @@
                     </ContextMenu>
                 </ScrollViewer.ContextMenu>
                 <StackPanel>
-                <StackPanel x:Name="PluginResultsHost" Visibility="Collapsed" Margin="8,4,8,12" />
                 <ItemsControl x:Name="IconGrid" Background="Transparent"
                               PreviewMouseLeftButtonDown="Grid_MouseDown"
                               PreviewMouseMove="Grid_MouseMove"
@@ -370,6 +402,37 @@
             </ScrollViewer>
 
             <ContentControl x:Name="PluginPageHost" Grid.Row="1" Visibility="Collapsed" Margin="14,2,14,6" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch" />
+            <Border x:Name="FileSearchPanel" Grid.Row="1" Panel.ZIndex="10" Visibility="Collapsed"
+                    Margin="14,2,14,8" Padding="14" CornerRadius="16" BorderThickness="1"
+                    BorderBrush="{DynamicResource BorderBrush}" Background="{DynamicResource PanelBgBrush}">
+                <Grid>
+                    <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
+                    <Grid Margin="0,0,0,12">
+                        <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                        <StackPanel>
+                            <TextBlock Text="{loc:Loc '搜索结果'}" FontSize="15" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}"/>
+                            <TextBlock x:Name="SearchIndexStatus" FontSize="10.5" Margin="0,5,8,0" TextWrapping="Wrap" Foreground="{DynamicResource TextHintBrush}"/>
+                        </StackPanel>
+                        <Button Grid.Column="1" Content="{loc:Loc '刷新索引'}" Style="{StaticResource PluginResultButtonStyle}" Padding="10,6" Margin="0,0,8,0" VerticalAlignment="Top" Click="RebuildFileSearch_Click"/>
+                        <Button Grid.Column="2" Content="×" Style="{StaticResource PluginResultButtonStyle}" Padding="10,4" VerticalAlignment="Top" Click="CloseFileSearch_Click" ToolTip="{loc:Loc '关闭'}"/>
+                    </Grid>
+                    <ScrollViewer Grid.Row="1" Template="{DynamicResource OverlayFileScrollTemplate}" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                        <StackPanel>
+                            <StackPanel x:Name="AddedSearchSection" Visibility="Collapsed" Margin="0,0,0,12">
+                                <TextBlock Text="{loc:Loc '已添加应用'}" Margin="2,0,0,8" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource TextSecondaryBrush}"/>
+                                <ItemsControl x:Name="AddedSearchResults" ItemTemplate="{StaticResource AddedSearchIconTemplate}">
+                                    <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                                </ItemsControl>
+                            </StackPanel>
+                            <TextBlock Text="{loc:Loc '电脑中的文件'}" Margin="2,0,0,8" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource TextSecondaryBrush}"/>
+                            <ItemsControl x:Name="ComputerSearchResults" ItemTemplate="{StaticResource FileSearchResultTemplate}"/>
+                            <TextBlock x:Name="FileSearchEmpty" Margin="2,14" FontSize="12" Foreground="{DynamicResource TextHintBrush}"/>
+                            <TextBlock Text="{loc:Loc '回车选择结果，方向键移动，再次回车启动应用或定位文件'}" Margin="2,8" FontSize="10.5" Foreground="{DynamicResource TextHintBrush}"/>
+                            <StackPanel x:Name="PluginResultsHost" Visibility="Collapsed" Margin="0,12,0,0"/>
+                        </StackPanel>
+                    </ScrollViewer>
+                </Grid>
+            </Border>
             </Grid>
 
             <!-- ═══ 底部信息条 ═══ -->

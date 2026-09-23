@@ -437,7 +437,7 @@
                         <RadioButton x:Name="AnimationOff" Content="{loc:Loc '关闭'}" Tag="Off" GroupName="animation" Style="{StaticResource OptionCard}" Checked="Animation_Changed" />
                         <RadioButton x:Name="AnimationFast" Content="{loc:Loc '快速'}" Tag="Fast" GroupName="animation" Style="{StaticResource OptionCard}" Checked="Animation_Changed" />
                         <RadioButton x:Name="AnimationBalanced" Content="{loc:Loc '均衡'}" Tag="Balanced" GroupName="animation" Style="{StaticResource OptionCard}" Checked="Animation_Changed" />
-                        <RadioButton x:Name="AnimationOptimized" Content="{loc:Loc '优化'}" Tag="Optimized" GroupName="animation" Style="{StaticResource OptionCard}" Checked="Animation_Changed" />
+                        <RadioButton x:Name="AnimationOptimized" Content="{loc:Loc '顺滑'}" Tag="Smooth" GroupName="animation" Style="{StaticResource OptionCard}" Checked="Animation_Changed" />
                     </StackPanel>
                     <TextBlock x:Name="AnimationDescription" Text="{loc:Loc '兼顾响应速度与视觉连续性。'}" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,14,0,0" TextWrapping="Wrap" />                </StackPanel>
 

@@ -27,6 +27,8 @@ namespace LaunchPad
             public Rect Small, Large;
             public ScaleTransform Scale;
             public TranslateTransform Position;
+            public bool HoverEnabled;
+            public Point OriginalOrigin;
         }
         private readonly List<MovingIcon> _movingIcons = new();
         private readonly List<ScaleTransform> _labelScales = new();
@@ -52,6 +54,12 @@ namespace LaunchPad
                 var container = FolderItems.ItemContainerGenerator.ContainerFromIndex(i) as FrameworkElement;
                 var glyph = FindInContainer(container, "FolderGlyph") as Border;
                 if (glyph?.Parent is not Panel parent) continue;
+                // Hover uses a centered scale. Morph coordinates are absolute and
+                // require a top-left origin; suspend hover while reparenting glyphs.
+                bool hoverEnabled=IconHoverMotion.GetEnabled(glyph);
+                IconHoverMotion.SetEnabled(glyph,false);
+                var originalOrigin=glyph.RenderTransformOrigin;
+                glyph.RenderTransformOrigin=new Point();
                 var point = glyph.TranslatePoint(new Point(), FolderCard);
                 var large = new Rect(point.X + expanded.X, point.Y + expanded.Y, glyph.ActualWidth, glyph.ActualHeight);
                 // Entries beyond the 2x2 preview emerge from below the card's clipping boundary.
@@ -63,7 +71,7 @@ namespace LaunchPad
                     originY, innerSize, innerSize);
                 if (i < 4 && thumbs?.ItemContainerGenerator.ContainerFromIndex(i) is FrameworkElement thumbContainer &&
                     FindInContainer(thumbContainer, "ThumbGlyph") is FrameworkElement thumb)
-                    origin = new Rect(thumb.TranslatePoint(new Point(), Root), thumb.RenderSize);
+                    origin = thumb.TransformToAncestor(Root).TransformBounds(new Rect(thumb.RenderSize));
                 var placeholder = new Border { Width = glyph.ActualWidth, Height = glyph.ActualHeight };
                 int index = parent.Children.IndexOf(glyph);
                 glyph.DataContext = glyph.DataContext;
@@ -78,7 +86,8 @@ namespace LaunchPad
                 glyph.RenderTransform = transform;
                 FolderMorphLayer.Children.Add(glyph);
                 _movingIcons.Add(new MovingIcon { Glyph = glyph, Parent = parent, Placeholder = placeholder,
-                    Small = origin, Large = large, Scale = scale, Position = position });
+                    Small = origin, Large = large, Scale = scale, Position = position,
+                    HoverEnabled=hoverEnabled, OriginalOrigin=originalOrigin });
                 foreach (var label in parent.Children.OfType<TextBlock>())
                 {
                     var labelScale = new ScaleTransform(opening ? 0 : 1, opening ? 0 : 1);
@@ -125,6 +134,7 @@ namespace LaunchPad
             {
                 FolderMorphLayer.Children.Remove(icon.Glyph);
                 icon.Glyph.RenderTransform = Transform.Identity;
+                icon.Glyph.RenderTransformOrigin=icon.OriginalOrigin;
                 icon.Glyph.Opacity = 1;
                 int index = icon.Parent.Children.IndexOf(icon.Placeholder);
                 if (index >= 0)
@@ -132,6 +142,7 @@ namespace LaunchPad
                     icon.Parent.Children.RemoveAt(index);
                     icon.Parent.Children.Insert(index, icon.Glyph);
                     icon.Glyph.ClearValue(FrameworkElement.DataContextProperty);
+                    IconHoverMotion.SetEnabled(icon.Glyph,icon.HoverEnabled);
                 }
             }
             _movingIcons.Clear();

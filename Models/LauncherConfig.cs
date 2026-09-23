@@ -75,7 +75,7 @@ public class LauncherConfig
     /// <summary>主题：Light / Dark / System。</summary>
     public string Theme { get; set; } = "Light";
 
-    /// <summary>Off / Fast / Balanced / Optimized：统一控制窗口、页面、文件夹和排序动画。</summary>
+    /// <summary>Off / Fast / Balanced / Smooth（兼容旧值 Optimized）：统一控制窗口、页面、文件夹和排序动画。</summary>
     public string AnimationMode { get; set; } = "Balanced";
     private double _folderHoverSeconds = 2, _categoryHoverSeconds = 2;
     public double FolderHoverSeconds

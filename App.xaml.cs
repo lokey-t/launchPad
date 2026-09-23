@@ -360,6 +360,7 @@ public partial class App : Application
     {
         if(_hotkey!=null)Plugins.PluginService.Current.Changed -= PluginsChanged;
         Plugins.PluginService.StopIfStarted();
+        FileSearchIndex.StopIfStarted();
         _backupTimer?.Stop();
         _trayMenuHost?.Close();
         _backupCancellation.Cancel();

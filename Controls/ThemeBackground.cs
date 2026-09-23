@@ -1,4 +1,4 @@
-﻿using System.IO;
+using System.IO;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
@@ -88,7 +88,7 @@ public sealed class ThemeBackground : Grid, IDisposable
         if (duration <= 0) Clean();
         else
         {
-            var fade = new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(duration));
+            var fade = new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(duration)) { EasingFunction=LaunchPad.Services.MotionService.Easing((System.Windows.Application.Current as LaunchPad.App)?.Config) };
             fade.Completed += (_, _) => { if (revision == _revision) Clean(); };
             next.BeginAnimation(OpacityProperty, fade);
         }
@@ -136,13 +136,13 @@ public sealed class ThemeBackground : Grid, IDisposable
             var color=SurfaceColor(profile);
             var brush=new SolidColorBrush(color);
             if (Background is SolidColorBrush old && duration>0)
-                brush.BeginAnimation(SolidColorBrush.ColorProperty,new ColorAnimation(old.Color,color,TimeSpan.FromMilliseconds(duration)));
+                brush.BeginAnimation(SolidColorBrush.ColorProperty,new ColorAnimation(old.Color,color,TimeSpan.FromMilliseconds(duration)) { EasingFunction=LaunchPad.Services.MotionService.Easing((System.Windows.Application.Current as LaunchPad.App)?.Config) });
             Background=brush;
             if (_shade!=null)
             {
                 _shade.Background=brush;
                 double opacity=double.IsFinite(profile.BackgroundDim)?Math.Clamp(profile.BackgroundDim,0,1):.35;
-                _shade.BeginAnimation(OpacityProperty,new DoubleAnimation(_shade.Opacity,opacity,TimeSpan.FromMilliseconds(duration)));
+                _shade.BeginAnimation(OpacityProperty,new DoubleAnimation(_shade.Opacity,opacity,TimeSpan.FromMilliseconds(duration)) { EasingFunction=LaunchPad.Services.MotionService.Easing((System.Windows.Application.Current as LaunchPad.App)?.Config) });
             }
             ApplyMaterial(profile,duration);
         }
@@ -154,7 +154,7 @@ public sealed class ThemeBackground : Grid, IDisposable
         {
             bool glass=profile.Material == "Frosted";
             if(glass) _glass.SetProfile(profile);
-            _glass.BeginAnimation(OpacityProperty,new DoubleAnimation(_glass.Opacity,glass?1:0,TimeSpan.FromMilliseconds(duration)));
+            _glass.BeginAnimation(OpacityProperty,new DoubleAnimation(_glass.Opacity,glass?1:0,TimeSpan.FromMilliseconds(duration)) { EasingFunction=LaunchPad.Services.MotionService.Easing((System.Windows.Application.Current as LaunchPad.App)?.Config) });
         }
         public async Task LoadAsync()
         {

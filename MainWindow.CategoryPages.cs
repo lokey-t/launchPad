@@ -86,8 +86,8 @@ public partial class MainWindow
         if(_pageLoading is not {} loading)return;
         double duration=MotionService.Duration(_app.Config,180);
         if(duration<=0){StopPageLoading();return;}
-        entry.Page.BeginAnimation(OpacityProperty,new DoubleAnimation(0,1,TimeSpan.FromMilliseconds(duration)));
-        var fade=new DoubleAnimation(1,0,TimeSpan.FromMilliseconds(duration));fade.Completed+=(_,_)=>{if(_pageLoading==loading)StopPageLoading();};loading.BeginAnimation(OpacityProperty,fade);
+        entry.Page.BeginAnimation(OpacityProperty,new DoubleAnimation(0,1,TimeSpan.FromMilliseconds(duration)) { EasingFunction=LaunchPad.Services.MotionService.Easing((System.Windows.Application.Current as LaunchPad.App)?.Config) });
+        var fade=new DoubleAnimation(1,0,TimeSpan.FromMilliseconds(duration)) { EasingFunction=LaunchPad.Services.MotionService.Easing((System.Windows.Application.Current as LaunchPad.App)?.Config) };fade.Completed+=(_,_)=>{if(_pageLoading==loading)StopPageLoading();};loading.BeginAnimation(OpacityProperty,fade);
     }
     public async void RefreshCategoryPage(bool force=false)
     {

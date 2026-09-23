@@ -1,4 +1,4 @@
-# LaunchPad v0.98.1
+# LaunchPad v0.99
 
 **中文** · [English](README.en.md)
 
@@ -14,24 +14,24 @@
 | --- | --- |
 | ![主题中心](docs/screenshots/theme-center.png) | ![设置](docs/screenshots/settings.png) |
 
-## v0.98.1 更新
+## v0.99 更新
 
-- 优化拖拽、文件夹及分类插件页面的动画过渡。
-- 完善插件系统：共享运行环境、独立窗口、底栏入口、快捷键、声明式外观与自定义分类页面。
-- 完善主题插件依赖、插件完整备份及旧备份兼容性。
-- [插件开发教程](docs/PLUGIN_DEVELOPMENT.md) · [跨 AI 开发 skill](docs/skills/launchpad-plugin-development/SKILL.md) · [完整更新说明](docs/releases/v0.98.1.md)
+- 新增全局文件搜索：用户内容优先索引，模糊匹配已添加应用，系统文件图标与键盘导航。
+- 优化全局动画、玻璃窗口关闭同步、图标悬停与文件夹过渡。
+- 简化程序目录，改善开机后快速显示与隐藏的稳定性。
+- [完整更新说明](docs/releases/v0.99.md) · [搜索说明](docs/FILE_SEARCH.md)
 
 ## 下载与运行
 
-当前正式发行版为 v0.98.1，原有 v0.98 源码标签保留。
+当前正式发行版为 v0.99，原有 v0.98 源码标签保留。
 
-从 [GitHub Releases](https://github.com/lokey-t/launchPad/releases/tag/v0.98.1) 或 [Gitee Releases](https://gitee.com/lokey-t/launchPad/releases/tag/v0.98.1) 下载：
+从 [GitHub Releases](https://github.com/lokey-t/launchPad/releases/tag/v0.99) 或 [Gitee Releases](https://gitee.com/lokey-t/launchPad/releases/tag/v0.99) 下载：
 
 | 发行包 | 说明 |
 | --- | --- |
-| `LaunchPad-v0.98.1-win-x64-setup.exe` | 推荐。单 EXE 离线安装，自带运行环境，可选目录；识别旧版并更新，保留配置和备份。 |
-| `LaunchPad-v0.98.1-win-x64.zip` | 便携完整版。包含 .NET 运行环境，解压后直接运行 `LaunchPad.exe`。 |
-| `LaunchPad-v0.98.1-win-x64-framework-dependent.zip` | 精简包，需要 .NET 8 Desktop Runtime（x64）。解压后保留整个文件夹运行。 |
+| `LaunchPad-v0.99-win-x64-setup.exe` | 推荐。单 EXE 离线安装，自带运行环境，可选目录；识别旧版并更新，保留配置和备份。 |
+| `LaunchPad-v0.99-win-x64.zip` | 便携完整版。包含 .NET 运行环境，解压后直接运行 `LaunchPad.exe`。 |
+| `LaunchPad-v0.99-win-x64-framework-dependent.zip` | 精简包，需要 .NET 8 Desktop Runtime（x64）。解压后保留整个文件夹运行。 |
 
 支持 Windows 10 1809 / Windows 11 x64。安装包可自动识别旧版本并更新，未注册且未运行的便携版需选择原目录；使用 ZIP 覆盖升级前，从托盘退出旧版本。默认 **Ctrl + Space** 呼出或隐藏，可在设置中修改。关闭主窗口后应用驻留托盘，通过托盘菜单彻底退出。
 
@@ -107,4 +107,4 @@ dotnet publish LaunchPad.csproj -c Release -r win-x64 --self-contained true -p:P
 
 ## 实验性插件扩展
 
-v0.98.1 包含插件 API v1、共享 .NET 运行环境、独立窗口、快捷键、声明式外观与分类网页。参阅 [开发教程](docs/PLUGIN_DEVELOPMENT.md) 和 [开发 skill](docs/skills/launchpad-plugin-development/SKILL.md)，SDK 位于 `PluginSdk/`。本次新增示例插件仅作本地 Git 提交，不上传远程或 Release。原生插件以当前用户权限运行，进程隔离不是安全沙箱。
+v0.99 包含插件 API v1、共享 .NET 运行环境、独立窗口、快捷键、声明式外观与分类网页。参阅 [开发教程](docs/PLUGIN_DEVELOPMENT.md) 和 [开发 skill](docs/skills/launchpad-plugin-development/SKILL.md)，SDK 位于 `PluginSdk/`。本次新增示例插件仅作本地 Git 提交，不上传远程或 Release。原生插件以当前用户权限运行，进程隔离不是安全沙箱。

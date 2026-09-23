@@ -187,7 +187,6 @@ public partial class MainWindow
         {
             _dropFolder = folder;
             _dropIndex = folder.Items.Count;
-            ShowTargetMarker(entry);
             if (now - _entryDwellStart >= _app.Config.FolderHoverSeconds * 1000 && !IsFolderOpen)
             {
                 OpenFolder(folder);
@@ -418,7 +417,7 @@ public partial class MainWindow
             ghost.RenderTransform = shrink;
             shrink.BeginAnimation(ScaleTransform.ScaleXProperty, new DoubleAnimation(1, .24, duration) { EasingFunction = MotionService.Easing(_app.Config) });
             shrink.BeginAnimation(ScaleTransform.ScaleYProperty, new DoubleAnimation(1, .24, duration) { EasingFunction = MotionService.Easing(_app.Config) });
-            ghost.BeginAnimation(UIElement.OpacityProperty, new DoubleAnimation(1, 0, duration) { BeginTime = TimeSpan.FromMilliseconds(milliseconds * .25), Duration = TimeSpan.FromMilliseconds(milliseconds * .75) });
+            ghost.BeginAnimation(UIElement.OpacityProperty, new DoubleAnimation(1, 0, duration) { EasingFunction=LaunchPad.Services.MotionService.Easing((System.Windows.Application.Current as LaunchPad.App)?.Config),  BeginTime = TimeSpan.FromMilliseconds(milliseconds * .25), Duration = TimeSpan.FromMilliseconds(milliseconds * .75) });
         }
         ghost.BeginAnimation(Canvas.LeftProperty, x);
         ghost.BeginAnimation(Canvas.TopProperty, y);
