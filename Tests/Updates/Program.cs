@@ -37,13 +37,15 @@ class Program
         Directory.CreateDirectory(Root);
         Assert(UpdateService.ParseVersion("v0.95") == UpdateService.ParseVersion("0.95.0.0"),"normalized versions");
         Assert(UpdateService.ParseVersion("v0.96-beta") == null && UpdateService.ParseVersion("v2.0") > UpdateService.ParseVersion("v1.99"),"stable versions only, numeric order");
+        string nextVersion = $"v{UpdateService.CurrentVersion.Major + 1}.0";
+        string newestVersion = $"v{UpdateService.CurrentVersion.Major + 1}.1";
         var handler = new Handler { Respond = url=>Json(new object[] {
-            new {tag_name=url.Contains("github")?"v1.0":"v1.1",body="Notes",draft=false,prerelease=false,assets=Array.Empty<object>()},
+            new {tag_name=url.Contains("github")?nextVersion:newestVersion,body="Notes",draft=false,prerelease=false,assets=Array.Empty<object>()},
             new {tag_name="v9.0",draft=false,prerelease=true,assets=Array.Empty<object>()},
             new {tag_name="v10.0",draft=true,prerelease=false,assets=Array.Empty<object>()} }) };
         var service = new UpdateService(new HttpClient(handler));
-        Assert((await service.CheckAsync()).Version == UpdateService.ParseVersion("1.1"),"newest mirror wins, preview and drafts skipped");
-        handler.Respond = url=>url.Contains("github") ? Fail() : Json(new[]{new {tag_name="v1.0",assets=Array.Empty<object>()}});
+        Assert((await service.CheckAsync()).Version == UpdateService.ParseVersion(newestVersion),"newest mirror wins, preview and drafts skipped");
+        handler.Respond = url=>url.Contains("github") ? Fail() : Json(new[]{new {tag_name=nextVersion,assets=Array.Empty<object>()}});
         Assert((await service.CheckAsync()).Mirrors.Single().Source == "Gitee","one unavailable source falls back");
         handler.Respond = _=>Fail();
         bool rejected = false; try { await service.CheckAsync(); } catch (IOException) { rejected=true; } Assert(rejected,"offline is not reported as up to date");

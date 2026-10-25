@@ -25,32 +25,44 @@ public static class BackupService
     private static readonly object QueueGate = new();
     private static Task _background = Task.CompletedTask;
     private static LauncherConfig _queued;
+    private static bool _capturing;
+    private static DateTime _nextExternalCheck;
+    private static bool _configDirty = true;
     public static Task DrainAsync() { lock (QueueGate) return _background; }
     public static async void ScheduleAutomatic(LauncherConfig config)
     {
-        if (Suspended || config == null) return;
+        if (Suspended || config == null || _capturing) return;
         if (!config.AutoBackup) { CheckAutomatic(config); return; }
-        try { await PluginPageStorage.CaptureAsync(); }
-        catch (Exception ex) { LastError = AppLanguage.T("自动备份失败：") + ex.Message; return; }
-        if (Suspended) return;
-        var copy = ConfigService.Deserialize(ConfigService.Serialize(config));
-        lock (QueueGate)
+        if (!_configDirty && DateTime.UtcNow < _nextExternalCheck) return;
+        _capturing = true;
+        _configDirty = false;
+        try
         {
-            _queued = copy;
-            if (!_background.IsCompleted) return;
-            _background = Task.Run(() =>
+            await PluginPageStorage.CaptureAsync();
+            _nextExternalCheck = DateTime.UtcNow.AddSeconds(30);
+            if (Suspended) return;
+            var copy = ConfigService.Deserialize(ConfigService.Serialize(config));
+            lock (QueueGate)
             {
-                while (true)
+                _queued = copy;
+                if (!_background.IsCompleted) return;
+                _background = Task.Run(() =>
                 {
-                    LauncherConfig next;
-                    lock (QueueGate) { next = _queued; _queued = null; if (next == null) { _background = Task.CompletedTask; return; } }
-                    if (!Suspended) CheckExternalChanges(next);
-                }
-            });
+                    while (true)
+                    {
+                        LauncherConfig next;
+                        lock (QueueGate) { next = _queued; _queued = null; if (next == null) { _background = Task.CompletedTask; return; } }
+                        if (!Suspended) CheckExternalChanges(next);
+                    }
+                });
+            }
         }
+        catch (Exception ex) { LastError = AppLanguage.T("自动备份失败：") + ex.Message; return; }
+        finally { _capturing = false; }
     }
     public static void OnConfigSaved(LauncherConfig config)
     {
+        _configDirty = true;
         if (System.Windows.Application.Current is App app && app.Config != null) ScheduleAutomatic(config);
         else CheckAutomatic(config);
     }
@@ -121,18 +133,23 @@ public static class BackupService
     {
         var node = JsonNode.Parse(ConfigService.Serialize(config)).AsObject();
         var assets = new Dictionary<string, byte[]>();
+        var capturedPaths = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        long assetBytes = 0;
         VisitAssets(node, (path) =>
         {
             if (string.IsNullOrWhiteSpace(path)) return path;
+            if (capturedPaths.TryGetValue(path, out var captured)) return captured;
             // Missing source images already fall back to default appearance in the app.
             // Keep their path so a deleted file cannot prevent backing up the rest of the configuration.
             if (!File.Exists(path)) return path;
             var bytes = File.ReadAllBytes(path);
-            if (assets.Values.Sum(x => (long)x.Length) + bytes.Length > MaxExpandedSize)
-                throw new IOException("备份静态文件超过 512 MB。");
             var key = "assets/" + Convert.ToHexString(SHA256.HashData(bytes)) + Path.GetExtension(path).ToLowerInvariant();
-            assets.TryAdd(key, bytes);
-            return "qdtasset:" + key;
+            if (!assets.ContainsKey(key))
+            {
+                if (assetBytes + bytes.Length > MaxExpandedSize) throw new IOException("备份静态文件超过 512 MB。");
+                assets.Add(key, bytes); assetBytes += bytes.Length;
+            }
+            return capturedPaths[path] = "qdtasset:" + key;
         });
         var fingerprint = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(node.ToJsonString())));
         var plugins = PluginBackupStorage.Capture();
@@ -146,6 +163,8 @@ public static class BackupService
             {
                 if ((pair.Key.Equals("CustomIconPath", StringComparison.OrdinalIgnoreCase) ||
                      pair.Key.Equals("BackgroundPath", StringComparison.OrdinalIgnoreCase) ||
+                     pair.Key.Equals("Path", StringComparison.OrdinalIgnoreCase) && pair.Value is JsonValue shortcut &&
+                         shortcut.TryGetValue<string>(out var shortcutPath) && shortcutPath.EndsWith(".lnk", StringComparison.OrdinalIgnoreCase) ||
                      pair.Value is JsonValue token && token.TryGetValue<string>(out var reference) && reference.StartsWith("qdtasset:", StringComparison.Ordinal)) && pair.Value is JsonValue value && value.TryGetValue<string>(out var path))
                     obj[pair.Key] = transform(path);
                 else if (pair.Value != null) VisitAssets(pair.Value, transform);

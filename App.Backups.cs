@@ -33,7 +33,7 @@ public partial class App
             else restored = BackupService.RestoreAll(point, Commit);
             // Disk transaction has committed; now refresh the visible application.
             Config = restored;
-            AppLanguage.SetLanguage(Config.Language); StartupService.SetEnabled(Config.AutoStart);
+            AppLanguage.SetLanguage(Config.Language); StartupService.SetEnabled(Config.AutoStart, Config.AutoStartAsAdministrator);
             ApplyTheme(Config.Theme); ReRegisterHotkey(); RefreshMainWindow(); RefreshMainTheme();
             _settingsWindow?.RefreshFromConfig(); ApplyPosition();
         }

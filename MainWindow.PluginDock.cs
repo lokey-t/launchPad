@@ -31,10 +31,15 @@ public partial class MainWindow
         icon.Opacity=.6;
         return icon;
     }
+    private string _dockSignature;
     public void RefreshPluginDock()
     {
         if (PluginDock == null) return;
         var plugins=PluginService.Current.List();bool any=plugins.Count>0;
+        RunningPluginCount.Text=PluginService.Current.RunningCount.ToString();
+        string signature=System.Text.Json.JsonSerializer.Serialize(plugins.Select(p=>new {p.Manifest.Id,p.Manifest.Name,p.Manifest.Version,p.Manifest.Icon,p.State.Enabled,p.State.Settings}));
+        if (_dockSignature == signature) return;
+        _dockSignature = signature;
         PluginManagerButton.Visibility=PluginDockScroll.Visibility=any?Visibility.Visible:Visibility.Collapsed;
         Grid.SetColumnSpan(StatusText,any?1:3);StatusText.Margin=any?new Thickness(0,0,12,0):new Thickness(0);
         PluginManagerIcon.Content=CreateDockIcon();

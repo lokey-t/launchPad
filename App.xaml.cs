@@ -23,6 +23,7 @@ public partial class App : Application
     private bool _isQuitting;
     private readonly CancellationTokenSource _backupCancellation = new();
     private DispatcherTimer _backupTimer;
+    private DispatcherTimer _saveTimer;
 
     /// <summary>是否正在退出程序（设置窗口据此决定是否允许真正关闭）。</summary>
     public bool IsQuitting => _isQuitting;
@@ -54,9 +55,16 @@ public partial class App : Application
             args.Handled = true;
         };
 
+        var shellImport = ExplorerIntegration.GetImportPath(e.Args);
         _mutex = new Mutex(true, "LaunchPad_SingleInstance", out var createdNew);
         if (!createdNew)
         {
+            if (shellImport != null)
+            {
+                if (!BackupFileAssociation.ForwardAdd(shellImport))
+                    MessageBox.Show(AppLanguage.T("暂时无法添加文件，请稍后重试。"), "LaunchPad", MessageBoxButton.OK, MessageBoxImage.Information);
+                Shutdown(); return;
+            }
             var backupFile = e.Args.FirstOrDefault(a => BackupFileAssociation.IsSupported(a));
             if (backupFile != null && BackupFileAssociation.Forward(backupFile)) { Shutdown(); return; }
             if(!e.Args.Contains("--autostart") && !BackupFileAssociation.ForwardShowMain())
@@ -75,10 +83,10 @@ public partial class App : Application
 
         SetupHotkey();
         SetupTray();
-        Dispatcher.BeginInvoke(DispatcherPriority.ApplicationIdle, new Action(() => StartupService.SetEnabled(Config.AutoStart)));
-        try { BackupFileAssociation.Register(); }
+        Dispatcher.BeginInvoke(DispatcherPriority.ApplicationIdle, new Action(() => StartupService.SetEnabled(Config.AutoStart, Config.AutoStartAsAdministrator)));
+        try { ExplorerIntegration.Register(); BackupFileAssociation.Register(); }
         catch (Exception ex) { System.Diagnostics.Trace.WriteLine("备份文件关联注册失败：" + ex.Message); }
-        _ = Task.Run(() => BackupFileAssociation.Listen(path => Dispatcher.BeginInvoke(new Action(() => OpenAssociatedFile(path))), _backupCancellation.Token, () => Dispatcher.BeginInvoke(new Action(ShowMain)), () => Dispatcher.BeginInvoke(new Action(() => { if (ConfigService.Save(Config)) ExitApp(); }))));
+        _ = Task.Run(() => BackupFileAssociation.Listen(path => Dispatcher.BeginInvoke(new Action(() => OpenAssociatedFile(path))), _backupCancellation.Token, () => Dispatcher.BeginInvoke(new Action(ShowMain)), () => Dispatcher.BeginInvoke(new Action(() => { if (ConfigService.Save(Config)) ExitApp(); })), path => Dispatcher.BeginInvoke(new Action(() => AddExplorerFile(path)))));
         _backupTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(3) };
         _backupTimer.Tick += (_, _) => BackupService.ScheduleAutomatic(Config);
         _backupTimer.Start();
@@ -91,7 +99,8 @@ public partial class App : Application
                 ShowMain();
                 StartUpdateCheck();
                 var backup=e.Args.FirstOrDefault(a => BackupFileAssociation.IsSupported(a));
-                if(backup!=null) OpenAssociatedFile(backup);
+                if(shellImport!=null) AddExplorerFile(shellImport);
+                else if(backup!=null) OpenAssociatedFile(backup);
             }));
             return;
         }
@@ -105,7 +114,14 @@ public partial class App : Application
         }
         var initialBackup = e.Args.FirstOrDefault(a => BackupFileAssociation.IsSupported(a));
         StartUpdateCheck();
-        if (initialBackup != null) Dispatcher.BeginInvoke(new Action(() => OpenAssociatedFile(initialBackup)));
+        if (shellImport != null) Dispatcher.BeginInvoke(new Action(() => AddExplorerFile(shellImport)));
+        else if (initialBackup != null) Dispatcher.BeginInvoke(new Action(() => OpenAssociatedFile(initialBackup)));
+    }
+
+    private void AddExplorerFile(string path)
+    {
+        ShowMain();
+        _mainWindow.AddExplorerFile(path);
     }
 
     private void OpenAssociatedFile(string path)
@@ -137,7 +153,7 @@ public partial class App : Application
         if (!ConfigService.Save(config)) throw new System.IO.IOException("恢复配置未能写入磁盘，当前配置保持不变。");
         Config = config;
         AppLanguage.SetLanguage(Config.Language);
-        StartupService.SetEnabled(Config.AutoStart);
+        StartupService.SetEnabled(Config.AutoStart, Config.AutoStartAsAdministrator);
         ApplyTheme(Config.Theme);
         ReRegisterHotkey();
         RefreshMainWindow();
@@ -151,8 +167,18 @@ public partial class App : Application
     /// <summary>保存配置并同步开机自启开关。</summary>
     public void SaveConfig()
     {
-        ConfigService.Save(Config);
-        StartupService.SetEnabled(Config.AutoStart);
+        if (_saveTimer == null)
+        {
+            _saveTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(250) };
+            _saveTimer.Tick += async (_, _) =>
+            {
+                _saveTimer.Stop();
+                try { if (await ConfigService.QueueSave(Config)) BackupService.OnConfigSaved(Config); }
+                catch (Exception ex) { ConfigService.NotifyFailure(ex); }
+            };
+        }
+        _saveTimer.Stop(); _saveTimer.Start();
+        StartupService.SetEnabled(Config.AutoStart, Config.AutoStartAsAdministrator);
     }
 
     public void OpenSettings()
@@ -358,6 +384,7 @@ public partial class App : Application
 
     protected override void OnExit(ExitEventArgs e)
     {
+        _saveTimer?.Stop();
         if(_hotkey!=null)Plugins.PluginService.Current.Changed -= PluginsChanged;
         Plugins.PluginService.StopIfStarted();
         FileSearchIndex.StopIfStarted();

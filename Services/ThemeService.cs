@@ -7,6 +7,20 @@ namespace LaunchPad.Services;
 
 public static class ThemeService
 {
+    private static readonly Dictionary<string, Dictionary<string, Color>> BasePalettes = new();
+    private static Dictionary<string, Color> BasePalette(string theme)
+    {
+        lock (BasePalettes)
+        {
+            if (BasePalettes.TryGetValue(theme, out var palette)) return palette;
+            var baseline = new ResourceDictionary { Source = new Uri($"/LaunchPad;component/Themes/{theme}.xaml", UriKind.Relative) };
+            palette = new Dictionary<string, Color>();
+            foreach (string key in baseline.Keys)
+                if (key is not ("TileSurfaceBrush" or "TileRimBrush") && baseline[key] is SolidColorBrush brush) palette[key] = brush.Color;
+            BasePalettes[theme] = palette;
+            return palette;
+        }
+    }
     public static IReadOnlyList<ThemeProfile> Presets { get; } = new[]
     {
         new ThemeProfile { Name = "云白" },
@@ -71,14 +85,11 @@ public static class ThemeService
     public static void Apply(ResourceDictionary resources, ThemeProfile profile, double milliseconds)
     {
         resources["IconAppearanceProfile"]=profile.Copy();
-        var baseline = new ResourceDictionary { Source = new Uri($"pack://application:,,,/LaunchPad;component/Themes/{(profile.BaseTheme == "Dark" ? "Dark" : "Light")}.xaml") };
         var surface = Parse(profile.Surface, "#FFFFFF");
         var text = Parse(profile.Text, "#1F2328");
         var accent = Parse(profile.Accent, "#2E6D99");
         Color Mix(Color a, Color b, double t) => Color.FromRgb((byte)(a.R+(b.R-a.R)*t), (byte)(a.G+(b.G-a.G)*t), (byte)(a.B+(b.B-a.B)*t));
-        var colors = new Dictionary<string, Color>();
-        foreach (string key in baseline.Keys)
-            if (key is not ("TileSurfaceBrush" or "TileRimBrush") && baseline[key] is SolidColorBrush brush) colors[key] = brush.Color;
+        var colors = new Dictionary<string, Color>(BasePalette(profile.BaseTheme == "Dark" ? "Dark" : "Light"));
         colors["PanelBgBrush"] = surface; colors["WindowBgBrush"] = surface;
         colors["SubPanelBgBrush"] = Mix(surface,text,.035); colors["SearchBgBrush"] = Mix(surface,text,.05);
         colors["TextPrimaryBrush"] = text; colors["TextSecondaryBrush"] = Mix(text,surface,.22); colors["TextHintBrush"] = Mix(text,surface,.4);

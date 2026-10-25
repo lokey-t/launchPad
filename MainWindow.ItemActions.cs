@@ -113,7 +113,7 @@ public partial class MainWindow
         {
             var existing = category.Entries.OfType<AppItem>()
                 .Concat(category.Entries.OfType<AppFolder>().SelectMany(f => f.Items))
-                .FirstOrDefault(i => string.Equals(i.Path, fullPath, StringComparison.OrdinalIgnoreCase));
+                .FirstOrDefault(i => ShortcutImportService.SameTarget(i.Path, fullPath));
             if (existing == null) continue;
             var categoryText = string.IsNullOrWhiteSpace(category.Name) || category.Name == "未分类"
                 ? "" : $"\n所在分类：{category.Name}";
@@ -122,7 +122,7 @@ public partial class MainWindow
         return "文件已存在";
     }
 
-    private void ShowDuplicateToast(string path) => ShowToast(DuplicateFileMessage(Path.GetFullPath(path)));
+    private void ShowDuplicateToast(string path) => ShowToast(DuplicateFileMessage(path));
 
     private void ShowToast(string message)
     {

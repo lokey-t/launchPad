@@ -69,6 +69,9 @@ public class LauncherConfig
     /// <summary>开机自启。</summary>
     public bool AutoStart { get; set; }
 
+    /// <summary>自启任务以当前用户的管理员权限运行。</summary>
+    public bool AutoStartAsAdministrator { get; set; }
+
     /// <summary>启动时最小化到托盘。</summary>
     public bool MinimizeToTray { get; set; } = true;
 

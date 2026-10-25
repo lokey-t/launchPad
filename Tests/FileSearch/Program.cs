@@ -1,11 +1,14 @@
 using LaunchPad.Services;
+System.Diagnostics.Trace.Listeners.Add(new System.Diagnostics.TextWriterTraceListener(Console.Out));
+System.Diagnostics.Trace.AutoFlush=true;
 static void Check(bool ok,string message){if(!ok)throw new Exception(message);Console.WriteLine("PASS "+message);}
 static async Task Until(Func<Task<bool>> condition){for(int i=0;i<100;i++){if(await condition())return;await Task.Delay(100);}throw new Exception("Timed out");}
 var root=Path.Combine(Path.GetTempPath(),"LaunchPad-SearchTest-"+Guid.NewGuid().ToString("N"));var disk=Path.Combine(root,"disk");var cache=Path.Combine(root,"cache");Directory.CreateDirectory(disk);
 File.WriteAllText(Path.Combine(disk,"报告.txt"),"abc");File.WriteAllText(Path.Combine(disk,"report.txt"),"abc");File.WriteAllText(Path.Combine(disk,"prefix-report.txt"),"abcd");
 var folder=Path.Combine(disk,"nested");Directory.CreateDirectory(folder);File.WriteAllText(Path.Combine(folder,"notes.md"),"text");
 using var index=new FileSearchIndex(cache,()=>new[]{disk});index.Start();
-await Until(()=>Task.FromResult(!index.IsIndexing&&File.Exists(Path.Combine(cache,"files.bin"))));
+try { await Until(()=>Task.FromResult(!index.IsIndexing&&File.Exists(Path.Combine(cache,"files.bin")))); }
+catch { Console.WriteLine($"Index diagnostics: files={index.Count}, indexing={index.IsIndexing}, failed={index.Failed}, version={index.Version}, cacheUnavailable={index.CacheUnavailable}, skipped={index.SkippedDirectories}, root={root}"); throw; }
 var result=await index.SearchAsync("report.txt",1,CancellationToken.None);Check(result.Total==2&&result.Files.Single().Name=="report.txt","exact filename ranks first; result count remains accurate when capped");
 index.SetPreferredPaths(new[]{Path.Combine(disk,"prefix-report.txt")});
 Check((await index.SearchAsync("report.txt",1,CancellationToken.None)).Files.Single().Name=="prefix-report.txt","added file outranks other matches");
@@ -32,4 +35,17 @@ using(var writer=new BinaryWriter(File.Create(Path.Combine(perfCache,"files.bin"
 using var rootGate=new ManualResetEventSlim(false);using var loaded=new ManualResetEventSlim(false);
 using var large=new FileSearchIndex(perfCache,()=>{loaded.Set();rootGate.Wait();return new[]{disk};});large.Start();
 Check(loaded.Wait(TimeSpan.FromSeconds(10)),"100,000 cached entries load successfully");
-try{var timer=System.Diagnostics.Stopwatch.StartNew();var matches=await large.SearchAsync("indexed-report",100,CancellationToken.None);timer.Stop();Check(matches.Total==100000&&matches.Files.Count==100,"large result set stays capped without losing match count");Console.WriteLine($"Cached search 100,000 entries: {timer.ElapsedMilliseconds} ms");}finally{large.Dispose();rootGate.Set();await large.Completion.WaitAsync(TimeSpan.FromSeconds(5));}
+try
+{
+    var timer=System.Diagnostics.Stopwatch.StartNew();
+    var matches=await large.SearchAsync("indexed-report",100,CancellationToken.None);
+    timer.Stop();
+    Check(matches.Total==100000&&matches.Files.Count==100,"large result set stays capped without losing match count");
+    Console.WriteLine($"Cached search 100,000 entries: {timer.ElapsedMilliseconds} ms");
+    Check((await large.SearchAsync("indexed-report-000",100,CancellationToken.None)).Total==1000,"narrow query produces reusable candidates");
+    timer.Restart();
+    Check((await large.SearchAsync("indexed-report-0000",100,CancellationToken.None)).Total==100 && large.LastQueryVisited==1000,"refining query visits only previous 1,000 candidates");
+    Console.WriteLine($"Refined search: {large.LastQueryVisited} entries, {timer.ElapsedMilliseconds} ms");
+    Check((await large.SearchAsync("indexed-report-000",100,CancellationToken.None)).Total==1000&&large.LastQueryVisited==100000,"backspacing searches full index and preserves results");
+}
+finally{large.Dispose();rootGate.Set();await large.Completion.WaitAsync(TimeSpan.FromSeconds(5));}

@@ -1,4 +1,4 @@
-# LaunchPad v0.99
+# LaunchPad v1.0
 
 **中文** · [English](README.en.md)
 
@@ -14,24 +14,28 @@
 | --- | --- |
 | ![主题中心](docs/screenshots/theme-center.png) | ![设置](docs/screenshots/settings.png) |
 
-## v0.99 更新
+## v1.0 更新
 
+- 搜索在关闭或隐藏窗口后自动重置；双击同一搜索结果只执行一次。
+- 新增键盘、遥控器及 XInput 手柄方向导航。
+- 优化大量图标的虚拟化显示、异步加载、搜索候选复用与后台保存。
+- 新增管理员权限开机自启，并完善快捷方式导入与备份。
 - 新增全局文件搜索：用户内容优先索引，模糊匹配已添加应用，系统文件图标与键盘导航。
 - 优化全局动画、玻璃窗口关闭同步、图标悬停与文件夹过渡。
 - 简化程序目录，改善开机后快速显示与隐藏的稳定性。
-- [完整更新说明](docs/releases/v0.99.md) · [搜索说明](docs/FILE_SEARCH.md)
+- [完整更新说明](docs/releases/v1.0.md) · [搜索说明](docs/FILE_SEARCH.md)
 
 ## 下载与运行
 
-当前正式发行版为 v0.99，原有 v0.98 源码标签保留。
+当前正式发行版为 v1.0，原有 v0.98 源码标签保留。
 
-从 [GitHub Releases](https://github.com/lokey-t/launchPad/releases/tag/v0.99) 或 [Gitee Releases](https://gitee.com/lokey-t/launchPad/releases/tag/v0.99) 下载：
+从 [GitHub Releases](https://github.com/lokey-t/launchPad/releases/tag/v1.0) 或 [Gitee Releases](https://gitee.com/lokey-t/launchPad/releases/tag/v1.0) 下载：
 
 | 发行包 | 说明 |
 | --- | --- |
-| `LaunchPad-v0.99-win-x64-setup.exe` | 推荐。单 EXE 离线安装，自带运行环境，可选目录；识别旧版并更新，保留配置和备份。 |
-| `LaunchPad-v0.99-win-x64.zip` | 便携完整版。包含 .NET 运行环境，解压后直接运行 `LaunchPad.exe`。 |
-| `LaunchPad-v0.99-win-x64-framework-dependent.zip` | 精简包，需要 .NET 8 Desktop Runtime（x64）。解压后保留整个文件夹运行。 |
+| `LaunchPad-v1.0-win-x64-setup.exe` | 推荐。单 EXE 离线安装，自带运行环境，可选目录；识别旧版并更新，保留配置和备份。 |
+| `LaunchPad-v1.0-win-x64.zip` | 便携完整版。包含 .NET 运行环境，解压后直接运行 `LaunchPad.exe`。 |
+| `LaunchPad-v1.0-win-x64-framework-dependent.zip` | 精简包，需要 .NET 8 Desktop Runtime（x64）。解压后保留整个文件夹运行。 |
 
 支持 Windows 10 1809 / Windows 11 x64。安装包可自动识别旧版本并更新，未注册且未运行的便携版需选择原目录；使用 ZIP 覆盖升级前，从托盘退出旧版本。默认 **Ctrl + Space** 呼出或隐藏，可在设置中修改。关闭主窗口后应用驻留托盘，通过托盘菜单彻底退出。
 
@@ -48,6 +52,7 @@ NSIS 单 EXE 离线安装包支持目录选择与旧版更新。分类网页插�
 - **界面动效**：关闭、快速、均衡、优化四种模式；连续文件夹变形过渡、细圆角滚动条和滚轮缓动。支持图标尺寸、窗口位置（含“上次位置”）及自动隐藏设置。
 - **布局优化**：悬浮式滚动条不挤占内容宽度；小 / 中 / 大图标模式收紧间距，每行容纳更多图标；内容可滚动时底部信息条上方显示柔和阴影。
 - **其他**：开机自启、托盘菜单、再次运行直接打开已有主界面、新建分类弹窗点击空白关闭。应用内禁用 Tab 焦点切换与 Alt 按键提示，不改变 Windows 设置。
+- **管理员自启**：在设置 → 常规 → 启动中开启“以管理员权限自启”，完成一次 Windows 管理员授权后，通过当前用户的登录计划任务以管理员权限启动，无需每次确认。任务不设置启动延迟，也不等待网络或接通电源；实际启动时间由 Windows 登录调度决定。仅支持当前 Windows 账户属于管理员组的情况。关闭自启会同时关闭管理员模式；取消授权或设置失败会保留原开关状态。
 
 ## v0.97.1 更新
 
@@ -84,11 +89,11 @@ NSIS 单 EXE 离线安装包支持目录选择与旧版更新。分类网页插�
 
 ## 从源码构建
 
-需要 Windows 和 .NET 8 SDK，无第三方 NuGet 依赖。
+需要 Windows 和 .NET 8 SDK；构建会还原 Microsoft.Web.WebView2 依赖。
 
 ```powershell
 dotnet build LaunchPad.csproj -c Release
-dotnet publish LaunchPad.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -o bin/publish
+./tools/Build-Application.ps1
 ```
 
 构建前退出占用相同输出目录的运行实例，或指定不同输出目录。
@@ -107,4 +112,4 @@ dotnet publish LaunchPad.csproj -c Release -r win-x64 --self-contained true -p:P
 
 ## 实验性插件扩展
 
-v0.99 包含插件 API v1、共享 .NET 运行环境、独立窗口、快捷键、声明式外观与分类网页。参阅 [开发教程](docs/PLUGIN_DEVELOPMENT.md) 和 [开发 skill](docs/skills/launchpad-plugin-development/SKILL.md)，SDK 位于 `PluginSdk/`。本次新增示例插件仅作本地 Git 提交，不上传远程或 Release。原生插件以当前用户权限运行，进程隔离不是安全沙箱。
+v1.0 包含插件 API v1、共享 .NET 运行环境、独立窗口、快捷键、声明式外观与分类网页。参阅 [开发教程](docs/PLUGIN_DEVELOPMENT.md) 和 [开发 skill](docs/skills/launchpad-plugin-development/SKILL.md)，SDK 位于 `PluginSdk/`。本次新增示例插件仅作本地 Git 提交，不上传远程或 Release。原生插件以当前用户权限运行，进程隔离不是安全沙箱。

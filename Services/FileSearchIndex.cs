@@ -5,7 +5,12 @@ namespace LaunchPad.Services;
 
 public sealed record IndexedFile(string Path, bool IsDirectory, long ModifiedTicks, long Length)
 {
-    public string Name => System.IO.Path.GetFileName(Path.TrimEnd('\\', '/'));
+    private string _name;
+    public string Name => _name ??= System.IO.Path.GetFileName(Path.TrimEnd('\\', '/'));
+    internal sealed record RankedLocation(int Version, int Value);
+    internal RankedLocation CachedPriority;
+    public bool Equals(IndexedFile other) => other != null && Path == other.Path && IsDirectory == other.IsDirectory && ModifiedTicks == other.ModifiedTicks && Length == other.Length;
+    public override int GetHashCode() => HashCode.Combine(Path, IsDirectory, ModifiedTicks, Length);
 }
 public sealed record FileSearchResults(IReadOnlyList<IndexedFile> Files, int Total);
 
@@ -26,6 +31,15 @@ public sealed class FileSearchIndex : IDisposable
     private long _version;
     private volatile bool _indexing;
     private volatile string[] _preferred = Array.Empty<string>();
+    private int _priorityVersion;
+    private readonly object _queryGate = new();
+    private string _previousQuery;
+    private long _previousVersion = -1;
+    private IndexedFile[] _previousMatches;
+    internal int LastQueryVisited { get; private set; }
+    private volatile bool _active = true;
+    private int _backgroundEntries;
+    public void SetActive(bool active) => _active = active;
     private static readonly string[] UserFolders = new[] {
         Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory),
         Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments),
@@ -50,7 +64,8 @@ public sealed class FileSearchIndex : IDisposable
             .Select(p=>System.IO.Path.GetFullPath(p).TrimEnd('\\','/')).Where(p=>p.Length>2)
             .Distinct(StringComparer.OrdinalIgnoreCase).Order(StringComparer.OrdinalIgnoreCase).ToArray();
         if(next.SequenceEqual(_preferred,StringComparer.OrdinalIgnoreCase))return;
-        _preferred=next;Rebuild();Interlocked.Increment(ref _version);
+        _preferred=next;Interlocked.Increment(ref _priorityVersion);Interlocked.Increment(ref _version);
+        foreach (var path in next) if (!_files.ContainsKey(path)) _changes.TryAdd(path,1);
     }
     public int Priority(string path)
     {
@@ -110,20 +125,39 @@ public sealed class FileSearchIndex : IDisposable
                 return comparison != 0 ? comparison : StringComparer.OrdinalIgnoreCase.Compare(a.File.Path, b.File.Path);
             });
             var best = new SortedSet<(int Rank, string Name, IndexedFile File)>(comparer);
+            long version = Version;
+            int priorityVersion = Volatile.Read(ref _priorityVersion);
+            IEnumerable<IndexedFile> source = _files.Select(p => p.Value);
+            lock (_queryGate)
+                if (_previousMatches != null && _previousVersion == version &&
+                    query.Contains(_previousQuery, StringComparison.OrdinalIgnoreCase)) source = _previousMatches;
+            List<IndexedFile> matches = new();
             int total = 0, visited = 0;
-            foreach (var pair in _files)
+            foreach (var f in source)
             {
-                var f=pair.Value;
                 if ((visited++ & 127) == 0) cancellation.ThrowIfCancellationRequested();
                 if (!tokens.All(t => f.Path.Contains(t, StringComparison.OrdinalIgnoreCase))) continue;
                 total++;
+                if (matches != null)
+                {
+                    if (matches.Count < 50000) matches.Add(f); else matches = null;
+                }
                 string name=f.Name;
-                var candidate=(Priority(f.Path)*10+Rank(name),name,f);
+                var priority = Volatile.Read(ref f.CachedPriority);
+                if (priority?.Version != priorityVersion)
+                {
+                    priority = new IndexedFile.RankedLocation(priorityVersion, Priority(f.Path));
+                    Volatile.Write(ref f.CachedPriority, priority);
+                }
+                var candidate=(priority.Value*10+Rank(name),name,f);
                 if (best.Count==limit && comparer.Compare(candidate,best.Max)>=0) continue;
                 best.Add(candidate);
                 if (best.Count > limit) best.Remove(best.Max);
             }
             cancellation.ThrowIfCancellationRequested();
+            LastQueryVisited = visited;
+            if (Version == version)
+                lock (_queryGate) { _previousQuery=query; _previousVersion=version; _previousMatches=matches?.ToArray(); }
             return new FileSearchResults(best.Select(item=>item.File).ToArray(), total);
         }, cancellation);
     }
@@ -214,6 +248,8 @@ public sealed class FileSearchIndex : IDisposable
                 {
                     _stop.Token.ThrowIfCancellationRequested();
                     if (Excluded(info.FullName)) continue;
+                    if (!_active && (++_backgroundEntries & 511) == 0 && _stop.Token.WaitHandle.WaitOne(10))
+                        _stop.Token.ThrowIfCancellationRequested();
                     try
                     {
                         var attributes = info.Attributes;
@@ -319,7 +355,7 @@ public sealed class FileSearchIndex : IDisposable
             File.Move(temporary, System.IO.Path.Combine(_cacheDirectory, "files.bin"), true);
             CacheUnavailable = false;
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { CacheUnavailable = true; }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { CacheUnavailable = true; System.Diagnostics.Trace.WriteLine("File index cache: " + ex); }
     }
     public void Dispose() => _stop.Cancel();
 }

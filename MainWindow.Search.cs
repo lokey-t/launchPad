@@ -30,6 +30,9 @@ public partial class MainWindow
     private DispatcherTimer _searchRefresh;
     private long _searchIndexVersion = -1;
     private bool _searchBusy;
+    private string _lastSearchActivation;
+    private long _lastSearchActivationTime;
+    private readonly HashSet<string> _openingSearchFiles = new(StringComparer.OrdinalIgnoreCase);
     private void InitializeFileSearch()
     {
         _searchRefresh = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(900) };
@@ -40,7 +43,13 @@ public partial class MainWindow
         };
         IsVisibleChanged += (_, _) =>
         {
-            if (!IsVisible) { _fileSearch?.Cancel(); _searchRefresh.Stop(); }
+            if (!IsVisible)
+            {
+                _fileSearch?.Cancel();
+                _searchRefresh.Stop();
+                _computerIndex?.SetActive(false);
+                SearchBox.Clear();
+            }
             else if (SearchBox.Text.Trim().Length > 0) QueueFileSearch(SearchBox.Text.Trim());
         };
         Closed += (_, _) => { _fileSearch?.Cancel(); _searchRefresh.Stop(); };
@@ -61,6 +70,7 @@ public partial class MainWindow
         _fileSearch?.Cancel();
         if (query.Length == 0)
         {
+            _computerIndex?.SetActive(false);
             FileSearchPanel.Visibility = Visibility.Collapsed;
             AddedSearchResults.ItemsSource = null; ComputerSearchResults.ItemsSource = null;
             _searchRefresh?.Stop(); return;
@@ -69,13 +79,14 @@ public partial class MainWindow
         FileSearchPanel.Visibility = Visibility.Visible;
         if (changed)
         {
+            var preparedQuery = AppSearchMatcher.Prepare(query);
             ComputerIndex.SetPreferredPaths(_app.Config.Categories.SelectMany(c=>c.Entries)
                 .SelectMany(e=>e is AppItem item ? new[]{item} : e is AppFolder folder ? folder.Items : Enumerable.Empty<AppItem>())
                 .Select(item=>item.Path));
             var added = _app.Config.Categories.SelectMany(c => c.Entries.SelectMany(e => e is AppItem item
                 ? new[] { item } : e is AppFolder folder ? folder.Items : Enumerable.Empty<AppItem>())
                 .Select(item => (item, category: c.Name)))
-                .Select(x=>(x.item,score:AppSearchMatcher.Score(x.item.Name,x.item.Path,query)))
+                .Select(x=>(x.item,score:AppSearchMatcher.Score(x.item.Name,x.item.Path,preparedQuery)))
                 .Where(x => x.score!=int.MaxValue).OrderBy(x=>x.score).ThenBy(x=>x.item.Name)
                 .DistinctBy(x => x.item.Id).Take(30).Select(x=>x.item).ToArray();
             AddedSearchResults.ItemsSource = added;
@@ -92,6 +103,7 @@ public partial class MainWindow
             if (ms > 0) FileSearchPanel.BeginAnimation(OpacityProperty,
                 new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(ms)) { EasingFunction = MotionService.Easing(_app.Config) });
         }
+        ComputerIndex.SetActive(true);
         ComputerIndex.Start();
         _searchRefresh?.Start();
         _ = SearchComputerAsync(query, changed);
@@ -126,6 +138,7 @@ public partial class MainWindow
             FileSearchEmpty.Text = index.IsIndexing ? AppLanguage.T("索引建立中，暂未找到匹配文件") : AppLanguage.T("未找到匹配文件");
             FileSearchEmpty.Visibility = results.Files.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
             _searchIndexVersion = version;
+            _searchBusy = false;
             // Results appear immediately; populate their Shell icons progressively without blocking input.
             var rows = ComputerSearchResults.ItemsSource as SearchResultRow[];
             if (rows != null)
@@ -152,6 +165,8 @@ public partial class MainWindow
     private async void SearchResult_Click(object sender, RoutedEventArgs e)
     {
         if ((sender as FrameworkElement)?.DataContext is not SearchResultRow row || string.IsNullOrWhiteSpace(row.Path)) return;
+        if (_openingSearchFiles.Contains(row.Path) || !TryActivateSearchResult(row.Path)) return;
+        _openingSearchFiles.Add(row.Path);
         try
         {
             bool exists = await Task.Run(() => File.Exists(row.Path) || Directory.Exists(row.Path));
@@ -159,10 +174,23 @@ public partial class MainWindow
             Process.Start(new ProcessStartInfo("explorer.exe") { UseShellExecute = true, Arguments = "/select,\"" + Path.GetFullPath(row.Path) + "\"" })?.Dispose();
         }
         catch (Exception ex) { ShowToast(AppLanguage.T("文件操作失败") + ": " + ex.Message); }
+        finally { _openingSearchFiles.Remove(row.Path); }
+    }
+    private bool TryActivateSearchResult(string key)
+    {
+        long now = Environment.TickCount64;
+        // A Button raises Click for each release in a double-click, even after the
+        // first activation has completed. Use the user's Windows double-click interval.
+        if (string.Equals(_lastSearchActivation, key, StringComparison.OrdinalIgnoreCase)
+            && now - _lastSearchActivationTime <= System.Windows.Forms.SystemInformation.DoubleClickTime)
+            return false;
+        _lastSearchActivation = key;
+        _lastSearchActivationTime = now;
+        return true;
     }
     private void AddedSearchResult_Click(object sender,RoutedEventArgs e)
     {
-        if((sender as FrameworkElement)?.DataContext is AppItem item)
+        if((sender as FrameworkElement)?.DataContext is AppItem item && TryActivateSearchResult(item.Path))
             LaunchApp(item);
     }
     private List<Button> SearchResultButtons()

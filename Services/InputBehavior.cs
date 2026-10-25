@@ -22,6 +22,7 @@ public static class InputBehavior
         KeyboardNavigation.SetTabNavigation(window, KeyboardNavigationMode.None);
         KeyboardNavigation.SetControlTabNavigation(window, KeyboardNavigationMode.None);
         window.PreviewKeyDown += SuppressNavigationHints;
+        NavigationBehavior.Apply(window);
         var style = new Style(typeof(Control));
         style.Setters.Add(new Setter(Control.TemplateProperty, new ControlTemplate(typeof(Control))));
         window.Resources[SystemParameters.FocusVisualStyleKey] = style;

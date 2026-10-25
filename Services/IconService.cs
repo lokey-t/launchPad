@@ -13,6 +13,33 @@ public static class IconService
 {
     private static readonly ImageSource DirectoryIcon = CreateDirectoryIcon();
     private static readonly Dictionary<string, ImageSource> Cache = new(StringComparer.OrdinalIgnoreCase);
+    private static readonly SemaphoreSlim IconGate = new(2, 2);
+    private static readonly Dictionary<(string Path, string Custom), Task<ImageSource>> Pending = new();
+    public static Task<ImageSource> GetIconAsync(string path, string customIconPath = null)
+    {
+        var key = (path, customIconPath);
+        lock (Pending)
+        {
+            if (Pending.TryGetValue(key, out var pending)) return pending;
+            var work = Task.Run(async () =>
+            {
+                await IconGate.WaitAsync().ConfigureAwait(false);
+                try { return GetIcon(new AppItem { Path = path, CustomIconPath = customIconPath }); }
+                finally { IconGate.Release(); }
+            });
+            Pending[key] = work;
+            _ = work.ContinueWith(_ => { lock (Pending) Pending.Remove(key); }, TaskScheduler.Default);
+            return work;
+        }
+    }
+    private static void Store(string key, ImageSource image)
+    {
+        lock (Cache)
+        {
+            if (!Cache.ContainsKey(key) && Cache.Count >= 1024) Cache.Remove(Cache.Keys.First());
+            Cache[key] = image;
+        }
+    }
 
     /// <summary>取图标：.lnk 先解析目标再取目标图标；文件不存在时回退为系统默认图标。</summary>
     public static ImageSource GetIcon(AppEntry entry)
@@ -38,7 +65,7 @@ public static class IconService
         image.UriSource = new Uri(Path.GetFullPath(path));
         image.EndInit();
         image.Freeze();
-        lock (Cache) Cache[key] = image;
+        Store(key, image);
         return image;
     }
 
@@ -55,16 +82,17 @@ public static class IconService
     public static ImageSource GetIcon(string path)
     {
         if (string.IsNullOrEmpty(path)) return null;
+        // Steam game shortcuts store their game-specific .ico in IconFile, not in the URL handler.
+        // Recheck the reference so a restored shortcut/icon recovers without restarting the app.
+        if (path.EndsWith(".url", StringComparison.OrdinalIgnoreCase))
+            return InternetShortcutIconService.TryLoad(path) ?? Extract(path);
         lock (Cache)
         {
             if (Cache.TryGetValue(path, out var hit)) return hit;
         }
 
         var icon = Extract(path);
-        lock (Cache)
-        {
-            Cache[path] = icon;
-        }
+        Store(path, icon);
         return icon;
     }
 
@@ -93,6 +121,8 @@ public static class IconService
         var info = new NativeMethods.SHFILEINFO();
         try
         {
+            if (path.EndsWith(".url", StringComparison.OrdinalIgnoreCase) && InternetShortcutIconService.TryLoad(path) is ImageSource shortcutIcon)
+                return shortcutIcon;
             NativeMethods.SHGetFileInfo(path, 0, ref info, (uint)Marshal.SizeOf(info),
                 NativeMethods.SHGFI_ICON | NativeMethods.SHGFI_LARGEICON);
             if (info.hIcon == IntPtr.Zero) return null;
@@ -133,6 +163,8 @@ public static class IconService
         {
             // .lnk 快捷方式：优先解析目标后取目标图标，更贴近"应用本身"的图标
             var target = path;
+            if (path.EndsWith(".lnk", StringComparison.OrdinalIgnoreCase) && File.Exists(path) && ExtractSystemIcon(path) is ImageSource shortcutIcon)
+                return shortcutIcon;
             if (path.EndsWith(".lnk", StringComparison.OrdinalIgnoreCase))
             {
                 var resolved = NativeMethods.ResolveLnkTarget(path);
@@ -186,8 +218,10 @@ internal static class BitmapExtensions
         var hBitmap = bmp.GetHbitmap();
         try
         {
-            return Imaging.CreateBitmapSourceFromHBitmap(
+            var image = Imaging.CreateBitmapSourceFromHBitmap(
                 hBitmap, IntPtr.Zero, Int32Rect.Empty, BitmapSizeOptions.FromEmptyOptions());
+            image.Freeze();
+            return image;
         }
         finally
         {

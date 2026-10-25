@@ -9,6 +9,8 @@ namespace LaunchPad.Services;
 public static class ConfigService
 {
     private static bool _saveBlocked;
+    private static readonly object SaveGate = new();
+    private static long _saveVersion;
     internal static string DataDirectory { get; set; } =
         Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "LaunchPad");
 
@@ -111,14 +113,37 @@ public static class ConfigService
     public static bool Save(LauncherConfig config)
     {
         if (_saveBlocked || config == null) return false;
+        bool saved;
+        lock (SaveGate)
+        {
+            Interlocked.Increment(ref _saveVersion); // A restore or exit save supersedes every older queued snapshot.
+            try { saved = Write(Serialize(config)); }
+            catch (Exception ex) { NotifyFailure(ex); return false; }
+        }
+        if (saved) BackupService.OnConfigSaved(config);
+        return saved;
+    }
+
+    public static Task<bool> QueueSave(LauncherConfig config)
+    {
+        if (_saveBlocked || config == null) return Task.FromResult(false);
+        // Capture observable state on its owning thread; disk work runs in the background.
+        string json = Serialize(config);
+        long version = Interlocked.Increment(ref _saveVersion);
+        return Task.Run(() =>
+        {
+            lock (SaveGate) return version != Volatile.Read(ref _saveVersion) || Write(json);
+        });
+    }
+
+    private static bool Write(string json)
+    {
         var temporaryPath = FilePath + "." + Guid.NewGuid().ToString("N") + ".tmp";
         try
         {
             Directory.CreateDirectory(Dir);
-            var json = Serialize(config);
             if (File.Exists(FilePath) && File.ReadAllText(FilePath) == json)
             {
-                BackupService.OnConfigSaved(config);
                 return true;
             }
             File.WriteAllText(temporaryPath, json);
@@ -126,12 +151,11 @@ public static class ConfigService
                 File.Replace(temporaryPath, FilePath, FilePath + ".bak");
             else
                 File.Move(temporaryPath, FilePath);
-            BackupService.OnConfigSaved(config);
             return true;
         }
         catch (Exception ex)
         {
-            System.Windows.MessageBox.Show($"配置保存失败，改动尚未保存：{ex.Message}", "LaunchPad");
+            NotifyFailure(ex);
             return false;
         }
         finally
@@ -139,6 +163,14 @@ public static class ConfigService
             try { if (File.Exists(temporaryPath)) File.Delete(temporaryPath); }
             catch { }
         }
+    }
+
+    internal static void NotifyFailure(Exception ex)
+    {
+        void Notify() => System.Windows.MessageBox.Show($"配置保存失败，改动尚未保存：{ex.Message}", "LaunchPad");
+        var dispatcher = System.Windows.Application.Current?.Dispatcher;
+        if (dispatcher != null && !dispatcher.CheckAccess()) dispatcher.BeginInvoke((Action)Notify);
+        else Notify();
     }
 
     public static string ConfigPath => FilePath;

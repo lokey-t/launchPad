@@ -244,6 +244,14 @@
                         <Grid x:Name="SettingsPages">
                 <!-- 常规 -->
                 <StackPanel x:Name="PanelGeneral">
+                    <TextBlock Style="{StaticResource GroupTitle}" Text="{loc:Loc '键盘、遥控器与手柄'}" />
+                    <Border Background="{DynamicResource SubPanelBgBrush}" CornerRadius="12" Padding="12" Margin="0,0,0,18">
+                        <StackPanel>
+                            <TextBlock Text="{loc:Loc '方向键移动 · 回车确认 · Esc 返回'}" Foreground="{DynamicResource TextPrimaryBrush}" TextWrapping="Wrap" FontSize="12" />
+                            <TextBlock Text="{loc:Loc 'Page Up/Down 切换分类，F3 搜索，F10 设置，菜单键或 Shift+F10 打开操作菜单。'}" Foreground="{DynamicResource TextSecondaryBrush}" TextWrapping="Wrap" FontSize="11" Margin="0,6,0,0" />
+                            <TextBlock Text="{loc:Loc '手柄：十字键或左摇杆移动，A 确认，B 返回，LB/RB 切换分类，X 菜单，Y 搜索，Start 设置。支持 XInput 手柄及键盘模式遥控器，仅在软件前台响应。'}" Foreground="{DynamicResource TextSecondaryBrush}" TextWrapping="Wrap" FontSize="11" Margin="0,6,0,0" />
+                        </StackPanel>
+                    </Border>
                     <TextBlock Style="{StaticResource GroupTitle}" Text="{loc:Loc '语言'}" />
                     <ComboBox x:Name="LanguageChoice" MinHeight="34" Margin="0,0,0,18" SelectionChanged="Language_Changed">
                         <ComboBoxItem Content="简体中文" Tag="zh-CN" />
@@ -259,6 +267,17 @@
                         <ToggleButton x:Name="AutoStartToggle" Grid.Column="1"
                                       Style="{StaticResource ToggleSwitch}" Checked="AutoStart_Changed" Unchecked="AutoStart_Changed" />
                     </Grid>
+                    <Grid Margin="0,0,0,10">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Style="{StaticResource RowLabel}" Text="{loc:Loc '以管理员权限自启'}" />
+                        <ToggleButton x:Name="AdminAutoStartToggle" Grid.Column="1"
+                                      Style="{StaticResource ToggleSwitch}" Checked="AutoStart_Changed" Unchecked="AutoStart_Changed" />
+                    </Grid>
+                    <TextBlock Text="{loc:Loc '开启时需要 Windows 管理员授权；登录后零延迟启动，无需每次确认。仅支持当前 Windows 管理员账户。'}"
+                               TextWrapping="Wrap" FontSize="11" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,0,0,14" />
                     <Grid Margin="0,0,0,18">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="*" />
@@ -270,12 +289,7 @@
                     </Grid>
 
                     <TextBlock Style="{StaticResource GroupTitle}" Text="{loc:Loc '行为'}" />
-                    <Grid Margin="0,0,0,8">
-                        <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
-                        <TextBlock Style="{StaticResource RowLabel}" Text="{loc:Loc '解析应用快捷方式'}" />
-                        <ToggleButton x:Name="ResolveShortcutsToggle" Grid.Column="1" Style="{StaticResource ToggleSwitch}" Checked="ResolveShortcuts_Changed" Unchecked="ResolveShortcuts_Changed" />
-                    </Grid>
-                    <TextBlock Text="{loc:Loc '添加快捷方式时链接到原文件，保留启动参数。无法解析时保留快捷方式；仅影响之后添加的条目。'}" TextWrapping="Wrap" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,0,0,16" />
+                    <TextBlock Text="{loc:Loc '添加 .lnk 时保存独立副本，删除原快捷方式不影响使用；添加 .url 时保存实际链接和图标。'}" TextWrapping="Wrap" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,0,0,16" />
                     <Grid Margin="0,0,0,10">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="*" />

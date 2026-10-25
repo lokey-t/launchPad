@@ -1,4 +1,4 @@
-﻿using System.IO;
+using System.IO;
 using System.IO.Pipes;
 using Microsoft.Win32;
 
@@ -39,6 +39,8 @@ public static class BackupFileAssociation
     private static extern bool GetNamedPipeServerProcessId(Microsoft.Win32.SafeHandles.SafePipeHandle pipe,out uint processId);
     [System.Runtime.InteropServices.DllImport("user32.dll")]
     private static extern bool AllowSetForegroundWindow(uint processId);
+    private const string AddCommand="LaunchPad.Add:";
+    public static bool ForwardAdd(string path) => ForwardMessage(AddCommand + System.Text.Json.JsonSerializer.Serialize(Path.GetFullPath(path)));
     public static bool ForwardShowMain() => ForwardMessage(ShowCommand);
     public static bool Forward(string path) => ForwardMessage(Path.GetFullPath(path));
     private static bool ForwardMessage(string message)
@@ -55,7 +57,7 @@ public static class BackupFileAssociation
         catch { return false; }
     }
 
-    public static async Task Listen(Action<string> open, CancellationToken cancellation, Action showMain=null, Action exitForUpdate=null)
+    public static async Task Listen(Action<string> open, CancellationToken cancellation, Action showMain=null, Action exitForUpdate=null, Action<string> addFile=null)
     {
         while (!cancellation.IsCancellationRequested)
         {
@@ -68,6 +70,16 @@ public static class BackupFileAssociation
                 using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellation);
                 timeout.CancelAfter(TimeSpan.FromSeconds(5));
                 var path = await reader.ReadLineAsync(timeout.Token);
+                if (path?.StartsWith(AddCommand, StringComparison.Ordinal)==true && path.Length <= 200000)
+                {
+                    try
+                    {
+                        var imported=System.Text.Json.JsonSerializer.Deserialize<string>(path[AddCommand.Length..]);
+                        if (!string.IsNullOrEmpty(imported) && Path.IsPathFullyQualified(imported)) addFile?.Invoke(imported);
+                    }
+                    catch (System.Text.Json.JsonException) { }
+                    continue;
+                }
                 if(path==ShowCommand) { showMain?.Invoke(); continue; }
                 if(path=="LaunchPad.ExitForUpdate") { exitForUpdate?.Invoke(); continue; }
                 if (path?.Length <= 32767 && IsSupported(path)) open(path);

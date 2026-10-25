@@ -84,13 +84,13 @@ public sealed class PluginService
             await Task.Delay(50);
         }
     }
-    public void EndMaintenance() { lock (_gate) _maintenance = false; Changed?.Invoke(); }
+    public void EndMaintenance() { lock (_gate) _maintenance = false; NotifyChanged(); }
     private SemaphoreSlim Serial(string id){lock(_gate){if(!_locks.TryGetValue(id,out var serial))_locks[id]=serial=new(1);return serial;}}
     public void SetHotkey(string id,int modifiers,int key)
     {
         if((modifiers==0)!=(key==0)||modifiers<0||modifiers>15||key<0||key>254)throw new IOException("Invalid plugin hotkey");
         lock(_gate){EnsureAvailable();if(!Manifest(id).SupportsHotkey)throw new IOException("Plugin does not support hotkeys");var state=State(id);state.HotkeyModifiers=modifiers;state.HotkeyKey=key;Save(id,state);}
-        Changed?.Invoke();
+        NotifyChanged();
     }
     private static readonly JsonSerializerOptions Json = new() { PropertyNameCaseInsensitive=true, WriteIndented=false };
     public PluginService(string root) { _root=Path.GetFullPath(root); }
@@ -148,29 +148,40 @@ public sealed class PluginService
     }
     private void Save(string id,PluginState state)
     {
+        _listCache = null;
         string path=SafePath(Data,id+"/state.json");Directory.CreateDirectory(Path.GetDirectoryName(path));
         File.WriteAllText(path+".tmp",JsonSerializer.Serialize(state,Json));File.Move(path+".tmp",path,true);
+    }
+    private List<InstalledPlugin> _listCache;
+    private DateTime _listExpires;
+    private void NotifyChanged()
+    {
+        lock (_gate) _listCache = null;
+        Changed?.Invoke();
     }
     public List<InstalledPlugin> List()
     {
         lock(_gate)
         {
+            if (_listCache != null && DateTime.UtcNow < _listExpires) return new(_listCache);
             if(!Directory.Exists(Packages))return new();
             var list=new List<InstalledPlugin>();
             foreach(var directory in Directory.EnumerateDirectories(Packages))
                 try {string id=Path.GetFileName(directory);var manifest=Manifest(id);if(manifest.Id==id)list.Add(new(manifest,State(id)));} catch { }
-            return list.OrderBy(p=>p.Manifest.Name).ToList();
+            _listCache = list.OrderBy(p=>p.Manifest.Name).ToList();
+            _listExpires = DateTime.UtcNow.AddSeconds(2);
+            return new(_listCache);
         }
     }
     public void SetEnabled(string id,bool enabled)
     {
         lock(_gate){EnsureAvailable();Manifest(id);var state=State(id);state.Enabled=enabled;state.Failures=0;state.LastError=null;Save(id,state);if(!enabled&&_running.TryGetValue(id,out var source))source.Cancel();}
-        Changed?.Invoke();
+        NotifyChanged();
     }
     public void SetSetting(string id,string key,string value)
     {
         lock(_gate){EnsureAvailable();if(!Manifest(id).Settings.Any(s=>s.Key==key)||value.Length>4096)throw new IOException("Invalid setting");var state=State(id);state.Settings[key]=value;Save(id,state);}
-        Changed?.Invoke();
+        NotifyChanged();
     }
     public PluginManifest Inspect(string package)
     {
@@ -246,7 +257,7 @@ public sealed class PluginService
             }
         }
         finally{if(acquired)serial.Release();if(changing){lock(_gate)_changing.Remove(manifest.Id);}Cleanup(staging);}
-        Changed?.Invoke();
+        NotifyChanged();
     }
     public void Uninstall(string id)=>UninstallAsync(id).GetAwaiter().GetResult();
     public async Task UninstallAsync(string id)
@@ -264,7 +275,7 @@ public sealed class PluginService
             }
         }
         finally{if(acquired)serial.Release();lock(_gate)_changing.Remove(id);}
-        Changed?.Invoke();
+        NotifyChanged();
     }
     public async Task<Response> Invoke(string id,Request request,CancellationToken cancellation=default)
     {

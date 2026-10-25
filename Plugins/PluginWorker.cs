@@ -9,6 +9,8 @@ internal static class PluginWorker
     [STAThread]
     public static int Main(string[] args)
     {
+        if (args.Length > 0 && args[0] == "--configure-startup")
+            return Services.StartupService.RunConfigurationHelper(args);
         if (args.Length == 2 && args[0] == "--plugin-worker")
         {
             try

@@ -1,4 +1,4 @@
-# LaunchPad v0.99
+# LaunchPad v1.0
 
 [中文](README.md) · **English**
 
@@ -14,24 +14,28 @@ A lightweight Windows application launcher with keyboard shortcuts, categories, 
 | --- | --- |
 | ![Theme Center](docs/screenshots/theme-center.png) | ![Settings](docs/screenshots/settings.png) |
 
-## v0.99 changes
+## v1.0 changes
 
+- Search resets when the window closes or hides; double-clicking a result runs its action once.
+- Added directional navigation for keyboards, keyboard-mode remotes and XInput controllers.
+- Improved large icon grids with virtualization, asynchronous icons, search candidate reuse and background saves.
+- Added administrator startup and improved shortcut import and backups.
 - Added global file search with user-content indexing priority, fuzzy app matching, Windows icons and keyboard navigation.
 - Refined global motion, glass/window dismissal, icon hover and folder transitions.
 - Simplified application directories and improved rapid show/hide stability after login.
-- [Release notes](docs/releases/v0.99.md) · [Search details](docs/FILE_SEARCH.md)
+- [Release notes](docs/releases/v1.0.md) · [Search details](docs/FILE_SEARCH.md)
 
 ## Download and run
 
-Current release: v0.99. The original v0.98 source tag remains available.
+Current release: v1.0. The original v0.98 source tag remains available.
 
-Download from [GitHub Releases](https://github.com/lokey-t/launchPad/releases/tag/v0.99) or [Gitee Releases](https://gitee.com/lokey-t/launchPad/releases/tag/v0.99):
+Download from [GitHub Releases](https://github.com/lokey-t/launchPad/releases/tag/v1.0) or [Gitee Releases](https://gitee.com/lokey-t/launchPad/releases/tag/v1.0):
 
 | Package | Requirements |
 | --- | --- |
-| `LaunchPad-v0.99-win-x64-setup.exe` | Recommended. Offline single EXE setup with runtime included, folder selection and in-place upgrades preserving settings and backups. |
-| `LaunchPad-v0.99-win-x64.zip` | Portable full package. Includes the .NET runtime. Extract and run `LaunchPad.exe`. |
-| `LaunchPad-v0.99-win-x64-framework-dependent.zip` | Smaller package requiring .NET 8 Desktop Runtime (x64). Keep all extracted files together. |
+| `LaunchPad-v1.0-win-x64-setup.exe` | Recommended. Offline single EXE setup with runtime included, folder selection and in-place upgrades preserving settings and backups. |
+| `LaunchPad-v1.0-win-x64.zip` | Portable full package. Includes the .NET runtime. Extract and run `LaunchPad.exe`. |
+| `LaunchPad-v1.0-win-x64-framework-dependent.zip` | Smaller package requiring .NET 8 Desktop Runtime (x64). Keep all extracted files together. |
 
 Supports Windows 10 1809 / Windows 11 x64. Setup detects existing installations; select the original folder for an unregistered portable copy that is not running. Exit the previous tray instance before upgrading with ZIP files. The default show/hide shortcut is **Ctrl + Space**, configurable in Settings. Closing the main window leaves the app in the tray; use the tray menu to exit completely.
 
@@ -48,6 +52,7 @@ The NSIS offline installer supports folder selection and in-place upgrades. Web 
 - **Motion and layout:** Off, Fast, Balanced, and Optimized modes; continuous folder transitions, slim rounded scrollbars, and smooth wheel scrolling. Configure icon size, window position (including "last position"), and automatic hiding.
 - **Layout refinements:** overlay scrollbars no longer reduce content width; Small / Medium / Large icon modes use tighter spacing so each row holds more icons; a soft shadow appears above the bottom bar when content is scrollable.
 - **Other:** launch at startup, tray menu, opening the existing main window when launched again, and click-outside dismissal for the New Category dialog. Tab navigation and Alt access-key hints are suppressed within the app without changing Windows settings.
+- **Administrator startup:** enable "Launch as administrator at sign-in" in Settings → General → Startup and approve the Windows elevation prompt once. A task for the current user starts LaunchPad with administrator privileges at sign-in, without a configured delay, network requirement, or AC power requirement. Actual timing depends on Windows logon scheduling. The current Windows account must belong to the Administrators group. Disabling startup also clears administrator mode; cancellation or registration failure preserves the previous switches.
 
 ## Updated in v0.97.1
 
@@ -84,11 +89,11 @@ Colors and backgrounds transition smoothly between categories. Videos loop silen
 
 ## Build from source
 
-Requires Windows and the .NET 8 SDK. No third-party NuGet dependencies.
+Requires Windows and the .NET 8 SDK. The build restores Microsoft.Web.WebView2.
 
 ```powershell
 dotnet build LaunchPad.csproj -c Release
-dotnet publish LaunchPad.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -o bin/publish
+./tools/Build-Application.ps1
 ```
 
 Exit any instance using the output directory before rebuilding, or choose a different directory.
@@ -107,4 +112,4 @@ Build release assets with [Build-Release.ps1](tools/Build-Release.ps1). See [ins
 
 ## Experimental plugin extensions
 
-v0.99 includes API v1, shared .NET workers, standalone windows, shortcuts, declarative effects and category web pages. See the [development tutorial](docs/PLUGIN_DEVELOPMENT.md), [AI skill](docs/skills/launchpad-plugin-development/SKILL.md) and `PluginSdk/`. Updated private examples are local Git commits only, not part of this remote release. Native plugins run with the current user’s access; process isolation is not a sandbox.
+v1.0 includes API v1, shared .NET workers, standalone windows, shortcuts, declarative effects and category web pages. See the [development tutorial](docs/PLUGIN_DEVELOPMENT.md), [AI skill](docs/skills/launchpad-plugin-development/SKILL.md) and `PluginSdk/`. Updated private examples are local Git commits only, not part of this remote release. Native plugins run with the current user’s access; process isolation is not a sandbox.

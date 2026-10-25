@@ -71,6 +71,15 @@ public sealed class WindowMaterialService : IDisposable
         RenderingBias=RenderingBias.Performance
     };
     private byte _alpha=255;
+    private bool _rendering;
+    private void UpdateRenderingSubscription()
+    {
+        bool needed = !_disposed && _window.IsVisible && (_profile.Material == "Frosted" || _transition != null);
+        if (needed == _rendering) return;
+        _rendering = needed;
+        if (needed) CompositionTarget.Rendering += Rendering;
+        else CompositionTarget.Rendering -= Rendering;
+    }
     public FrameworkElement Surface { get; set; }
     public bool IsActive { get; private set; }
     public WindowMaterialService(Window window)
@@ -79,7 +88,6 @@ public sealed class WindowMaterialService : IDisposable
         Instances.Remove(window); Instances.Add(window,this);
         window.SourceInitialized+=Initialized;
         window.Closed+=Closed;
-        CompositionTarget.Rendering+=Rendering;
         window.IsVisibleChanged+=VisibilityChanged;
     }
     private void Initialized(object sender,EventArgs e)
@@ -93,13 +101,15 @@ public sealed class WindowMaterialService : IDisposable
         }));
     }
     private void Rendering(object sender,EventArgs e)=>SyncBackdrop();
-    private void VisibilityChanged(object sender,DependencyPropertyChangedEventArgs e)=>SyncBackdrop();
+    private void VisibilityChanged(object sender,DependencyPropertyChangedEventArgs e)
+    { UpdateRenderingSubscription(); SyncBackdrop(); }
     private void Closed(object sender,EventArgs e)=>Dispose();
     public bool Apply(ThemeProfile profile,double duration=0)
     {
         if (_disposed) return false;
         _transition?.Stop(); _transition=null;
         _profile=profile.Copy();
+        UpdateRenderingSubscription();
         if (_creating) return false;
         // A DWM non-client shadow does not follow the composition sprite opacity.
         // Draw the shadow in the foreground visual tree so it shares WPF's clock.
@@ -266,6 +276,7 @@ public sealed class WindowMaterialService : IDisposable
         _window.SourceInitialized-=Initialized;
         _window.Closed-=Closed;
         CompositionTarget.Rendering-=Rendering;
+        _rendering=false;
         _window.IsVisibleChanged-=VisibilityChanged;
         ReleaseBackdrop();
         RestoreShadow();

@@ -36,7 +36,8 @@ public class AppItem : AppEntry
         set => Set(ref _customIconPath, value);
     }
     /// <summary>文件/快捷方式/可执行文件的完整路径。</summary>
-    public string Path { get; set; }
+    private string _path;
+    public string Path { get => _path; set => Set(ref _path, value); }
 
     /// <summary>启动参数（可选）。</summary>
     public string Args { get; set; }

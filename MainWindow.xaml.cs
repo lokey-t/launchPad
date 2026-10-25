@@ -41,6 +41,7 @@ namespace LaunchPad
 		public AppCategory Category { get; set/*init*/; }
 
 		public bool IsAll => Category == null;
+        public void RefreshName() => OnPropertyChanged(nameof(Name));
 
 		public string Name
 		{
@@ -299,7 +300,7 @@ namespace LaunchPad
 		public ObservableCollection<CategoryTab> Tabs { get; } = new ObservableCollection<CategoryTab>();
 
 
-		public ObservableCollection<AppEntry> AllEntries { get; } = new ObservableCollection<AppEntry>();
+		public ObservableCollection<AppEntry> AllEntries { get; } = new RangeObservableCollection<AppEntry>();
 
 
 		private bool IsFolderOpen
@@ -351,6 +352,7 @@ namespace LaunchPad
 			_app = app;
 			InitializeComponent();
             InitializeFileSearch();
+            InitializeNavigation();
 			InitializeThemeBackground();
             CategoryStrip.LostMouseCapture+=(_,e)=> { if(e.OriginalSource==CategoryStrip && _panPressed) EndCategoryPan(false); };
             // 内容可滚动时在底部信息条上方显示轻微阴影，滚动条消失时淡出
@@ -415,16 +417,21 @@ namespace LaunchPad
 
 		public void ReloadFromConfig()
 		{
+			var visibleCategories = _app.Config.Categories.Where(ShouldShowCategoryTab).ToArray();
+            if (Tabs.Count != visibleCategories.Length + 1 || !Tabs.Skip(1).Select(t => t.Category).SequenceEqual(visibleCategories))
+            {
 			Tabs.Clear();
 			Tabs.Add(new CategoryTab());
-			foreach (AppCategory category in _app.Config.Categories.Where(ShouldShowCategoryTab))
+			foreach (AppCategory category in visibleCategories)
 			{
 				Tabs.Add(new CategoryTab
 				{
 					Category = category
 				});
 			}
+            }
 			string keepId = _activeTab?.Category?.Id;
+            foreach (var tab in Tabs) tab.RefreshName();
 			CategoryTab categoryTab = Tabs.FirstOrDefault((CategoryTab t) => t.Category?.Id == keepId);
 			SelectTab(categoryTab ?? Tabs[0]);
 			ApplyIconSize();
@@ -449,7 +456,9 @@ namespace LaunchPad
 				});
 				return;
 			}
+            bool changing = !ReferenceEquals(_activeTab, tab);
             int direction = _activeTab == null ? 1 : Math.Sign(Tabs.IndexOf(tab) - Tabs.IndexOf(_activeTab));
+            _dragPreview = null; // A preview belongs to the displayed category only.
 			_activeTab = tab;
             Dispatcher.BeginInvoke(DispatcherPriority.Loaded,(Action)RevealSelectedCategory);
 			RefreshTheme();
@@ -470,6 +479,7 @@ namespace LaunchPad
 			ClearSearch();
 			UpdateStatus();
             RefreshCategoryPage();
+            if (!changing) return;
 			var slide = new TranslateTransform();
             GridScroll.RenderTransform = slide;
             double duration = MotionService.Duration(_app.Config, 230);
@@ -501,7 +511,7 @@ namespace LaunchPad
 
 		private void RebuildAll()
 		{
-			AllEntries.Clear();
+			var desired = new List<AppEntry>();
 			Dictionary<string, AppEntry> dictionary = new Dictionary<string, AppEntry>();
 			foreach (AppCategory category in _app.Config.Categories)
 			{
@@ -516,7 +526,7 @@ namespace LaunchPad
 			{
 				if (dictionary.TryGetValue(item, out var value) && hashSet.Add(item))
 				{
-					AllEntries.Add(value);
+					desired.Add(value);
 				}
 			}
 			foreach (AppCategory category2 in _app.Config.Categories)
@@ -525,16 +535,17 @@ namespace LaunchPad
 				{
 					if (hashSet.Add(entry2.Id))
 					{
-						AllEntries.Add(entry2);
+						desired.Add(entry2);
 						globalOrder.Add(entry2.Id);
 					}
 				}
 			}
 			if (globalOrder.Count > hashSet.Count)
 			{
-				HashSet<string> hashSet2 = new HashSet<string>(AllEntries.Select((AppEntry x) => x.Id));
+				HashSet<string> hashSet2 = new HashSet<string>(desired.Select((AppEntry x) => x.Id));
 				_app.Config.GlobalOrder = globalOrder.Where(hashSet2.Contains).ToList();
 			}
+			((RangeObservableCollection<AppEntry>)AllEntries).ReplaceAll(desired);
 			IconGrid.ItemsSource = AllEntries;
 		}
 
@@ -1124,11 +1135,27 @@ namespace LaunchPad
             base.OnDrop(e);
             ExternalDrop(e);
         }
+        public void AddExplorerFile(string path)
+        {
+            if (IsFolderOpen) HideFolderNow();
+            if (!File.Exists(path) && !Directory.Exists(path))
+            {
+                ShowToast(AppLanguage.T("文件不存在或无法访问。"));
+                return;
+            }
+            var category=GetImportCategory();
+            if (!AddFile(category,path)) return;
+            _app.SaveConfig();
+            if (_activeTab.IsAll) RebuildAll();
+            UpdateStatus();
+            ShowToast(AppLanguage.T("已添加到 LaunchPad"));
+        }
+
 		public bool AddFile(AppCategory category, string path)
 		{
 			try
 			{
-				if (string.IsNullOrEmpty(path) || !File.Exists(path))
+				if (string.IsNullOrEmpty(path) || (!File.Exists(path) && !Directory.Exists(path)))
 				{
 					return false;
 				}
@@ -1138,11 +1165,6 @@ namespace LaunchPad
 				{
 					ShowDuplicateToast(fullPath);
 					return false;
-				}
-				string text = System.IO.Path.GetFileNameWithoutExtension(fullPath);
-				if (string.IsNullOrWhiteSpace(text))
-				{
-					text = System.IO.Path.GetFileName(fullPath);
 				}
 				category.Entries.Add(imported);
 				return true;
@@ -1157,13 +1179,13 @@ namespace LaunchPad
 		{
 			foreach (AppCategory category in _app.Config.Categories)
 			{
-				if (category.Entries.OfType<AppItem>().Any((AppItem i) => string.Equals(i.Path, full, StringComparison.OrdinalIgnoreCase)))
+				if (category.Entries.OfType<AppItem>().Any((AppItem i) => ShortcutImportService.SameTarget(i.Path, full)))
 				{
 					return true;
 				}
 				foreach (AppFolder item in category.Entries.OfType<AppFolder>())
 				{
-					if (item.Items.Any((AppItem i) => string.Equals(i.Path, full, StringComparison.OrdinalIgnoreCase)))
+					if (item.Items.Any((AppItem i) => ShortcutImportService.SameTarget(i.Path, full)))
 					{
 						return true;
 					}

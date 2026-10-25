@@ -1,4 +1,8 @@
 {
+  "添加到 LaunchPad": "Add to LaunchPad",
+  "已添加到 LaunchPad": "Added to LaunchPad",
+  "文件不存在或无法访问。": "The file does not exist or cannot be accessed.",
+  "暂时无法添加文件，请稍后重试。": "Could not add the file. Please try again shortly.",
   "通用": "General",
   "语言": "Language",
   "恢复出厂设置": "Factory reset",
@@ -21,6 +25,9 @@
   "设置启动方式，以及启动台的日常行为。": "Choose your language, startup options and everyday behavior.",
   "启动": "Startup",
   "开机自启": "Launch at sign-in",
+  "以管理员权限自启": "Launch as administrator at sign-in",
+  "开启时需要 Windows 管理员授权；登录后零延迟启动，无需每次确认。仅支持当前 Windows 管理员账户。": "Requires Windows administrator approval when enabled. Starts at sign-in without a configured delay or repeated prompts. Your current Windows account must be an administrator.",
+  "无法修改自启设置。请使用当前 Windows 管理员账户授权，并确认任务计划程序服务可用。": "Unable to change startup settings. Approve using your current Windows administrator account and ensure Task Scheduler is available.",
   "启动时最小化到托盘": "Start minimized to tray",
   "行为": "Behavior",
   "单击启动应用（关闭则为双击启动）": "Single-click to launch (off: double-click)",
@@ -392,5 +399,11 @@
   "未找到匹配文件": "No matching files",
   "搜索暂时不可用": "Search is temporarily unavailable",
   "修改时间": "Modified",
-  "索引中断，请重新启动应用": "Indexing stopped; please restart the app"
+  "索引中断，请重新启动应用": "Indexing stopped; please restart the app",
+  "键盘、遥控器与手柄": "Keyboard, remote and controller",
+  "方向键移动 · 回车确认 · Esc 返回": "Arrows to move · Enter to confirm · Esc to go back",
+  "Page Up/Down 切换分类，F3 搜索，F10 设置，菜单键或 Shift+F10 打开操作菜单。": "Page Up/Down: categories. F3: search. F10: settings. Menu or Shift+F10: actions.",
+  "手柄：十字键或左摇杆移动，A 确认，B 返回，LB/RB 切换分类，X 菜单，Y 搜索，Start 设置。支持 XInput 手柄及键盘模式遥控器，仅在软件前台响应。": "Controller: D-pad or left stick to move, A to confirm, B to go back, LB/RB for categories, X for actions, Y for search, Start for settings. Supports XInput controllers and keyboard-mode remotes while the app is foreground.",
+  "添加 .lnk 时保留快捷方式并直接运行；添加 .url 时保存实际链接和图标。": "Adding .lnk keeps and runs the shortcut directly; adding .url saves its actual URL and icon.",
+  "添加 .lnk 时保存独立副本，删除原快捷方式不影响使用；添加 .url 时保存实际链接和图标。": "Adding .lnk keeps an independent copy, so deleting the original shortcut does not affect launching. Adding .url saves its actual URL and icon."
 }

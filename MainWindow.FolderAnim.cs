@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Windows;
 using System.Windows.Controls;
@@ -29,9 +29,13 @@ namespace LaunchPad
             public TranslateTransform Position;
             public bool HoverEnabled;
             public Point OriginalOrigin;
+            public double OriginalWidth, OriginalHeight;
+            public Thickness OriginalPadding, SmallPadding;
+            public CornerRadius OriginalRadius, SmallRadius;
         }
         private readonly List<MovingIcon> _movingIcons = new();
         private readonly List<ScaleTransform> _labelScales = new();
+        private readonly List<FrameworkElement> _thumbnailDetails = new();
         private RectangleGeometry _morphClip;
 
         // Move the actual glyph elements to a temporary render layer. No screenshots or duplicate icons.
@@ -66,12 +70,20 @@ namespace LaunchPad
                 // i<4 用实际缩略图位置；i>=4 从格子底边下方逐格浮现，确保被裁剪不可见
                 double originY = i < 4
                     ? blockOrigin.Y + (i / 2) * cell + cellPad
-                    : small.Bottom + (i / 2 - 2) * cell;
+                    : small.Bottom + 32 + (i / 2 - 2) * cell;
                 var origin = new Rect(blockOrigin.X + (i % 2) * cell + cellPad,
                     originY, innerSize, innerSize);
+                Border thumbnail = null;
                 if (i < 4 && thumbs?.ItemContainerGenerator.ContainerFromIndex(i) is FrameworkElement thumbContainer &&
-                    FindInContainer(thumbContainer, "ThumbGlyph") is FrameworkElement thumb)
+                    FindInContainer(thumbContainer, "ThumbGlyph") is Border thumb)
+                {
+                    thumbnail = thumb;
                     origin = thumb.TransformToAncestor(Root).TransformBounds(new Rect(thumb.RenderSize));
+                }
+                double originalWidth = glyph.Width, originalHeight = glyph.Height;
+                var originalPadding = glyph.Padding; var originalRadius = glyph.CornerRadius;
+                var smallPadding = thumbnail?.Padding ?? new Thickness(1);
+                var smallRadius = thumbnail?.CornerRadius ?? new CornerRadius(8);
                 var placeholder = new Border { Width = glyph.ActualWidth, Height = glyph.ActualHeight };
                 int index = parent.Children.IndexOf(glyph);
                 glyph.DataContext = glyph.DataContext;
@@ -79,7 +91,13 @@ namespace LaunchPad
                 parent.Children.RemoveAt(index);
                 parent.Children.Insert(index, placeholder);
                 var initial = opening ? origin : large;
-                var scale = new ScaleTransform(initial.Width / large.Width, initial.Height / large.Height);
+                // Resize the surface itself: scaling a large border also scales its padding,
+                // stroke and effects, so it cannot match the real thumbnail at the endpoint.
+                glyph.SetCurrentValue(FrameworkElement.WidthProperty, initial.Width);
+                glyph.SetCurrentValue(FrameworkElement.HeightProperty, initial.Height);
+                glyph.Padding = opening ? smallPadding : originalPadding;
+                glyph.CornerRadius = opening ? smallRadius : originalRadius;
+                var scale = new ScaleTransform(1, 1);
                 var position = new TranslateTransform(initial.X, initial.Y);
                 var transform = new TransformGroup();
                 transform.Children.Add(scale); transform.Children.Add(position);
@@ -87,7 +105,10 @@ namespace LaunchPad
                 FolderMorphLayer.Children.Add(glyph);
                 _movingIcons.Add(new MovingIcon { Glyph = glyph, Parent = parent, Placeholder = placeholder,
                     Small = origin, Large = large, Scale = scale, Position = position,
-                    HoverEnabled=hoverEnabled, OriginalOrigin=originalOrigin });
+                    HoverEnabled=hoverEnabled, OriginalOrigin=originalOrigin,
+                    OriginalWidth=originalWidth, OriginalHeight=originalHeight,
+                    OriginalPadding=originalPadding, SmallPadding=smallPadding,
+                    OriginalRadius=originalRadius, SmallRadius=smallRadius });
                 foreach (var label in parent.Children.OfType<TextBlock>())
                 {
                     var labelScale = new ScaleTransform(opening ? 0 : 1, opening ? 0 : 1);
@@ -100,15 +121,39 @@ namespace LaunchPad
             FolderTitle.RenderTransformOrigin = new Point(.5, .5);
             FolderTitle.RenderTransform = titleScale;
             _labelScales.Add(titleScale);
+            // Preserve the thumbnail's actual caption and count styling at the handoff.
+            // These details are outside the expanding content, so reveal them before it ends.
+            foreach (var name in new[] { "FNameBottom", "FBadge" })
+            {
+                var source = FindInContainer(_openFolderContainer, name);
+                if (source == null || source.Visibility != Visibility.Visible || source.ActualWidth <= 0) continue;
+                var bounds = source.TransformToAncestor(Root).TransformBounds(new Rect(source.RenderSize));
+                var detail = new System.Windows.Shapes.Rectangle
+                {
+                    Width=bounds.Width, Height=bounds.Height,
+                    Fill=new VisualBrush(source) { Stretch=Stretch.Fill }, Opacity=opening ? 1 : 0
+                };
+                Canvas.SetLeft(detail,bounds.X); Canvas.SetTop(detail,bounds.Y);
+                FolderMorphLayer.Children.Add(detail);
+                _thumbnailDetails.Add(detail);
+            }
         }
 
         private void AnimateMovingIcons(bool opening, double ms, IEasingFunction easing)
         {
+            foreach (var detail in _thumbnailDetails)
+                detail.BeginAnimation(UIElement.OpacityProperty, new DoubleAnimation(detail.Opacity, opening ? 0 : 1,
+                    TimeSpan.FromMilliseconds(ms * .35))
+                    { BeginTime=TimeSpan.FromMilliseconds(opening ? 0 : ms * .65), EasingFunction=easing });
             foreach (var icon in _movingIcons)
             {
                 var rect = opening ? icon.Large : icon.Small;
-                AnimateValue(icon.Scale, ScaleTransform.ScaleXProperty, rect.Width / icon.Large.Width, ms, easing);
-                AnimateValue(icon.Scale, ScaleTransform.ScaleYProperty, rect.Height / icon.Large.Height, ms, easing);
+                AnimateValue(icon.Glyph, FrameworkElement.WidthProperty, rect.Width, ms, easing);
+                AnimateValue(icon.Glyph, FrameworkElement.HeightProperty, rect.Height, ms, easing);
+                icon.Glyph.BeginAnimation(Border.PaddingProperty, new ThicknessAnimation(icon.Glyph.Padding,
+                    opening ? icon.OriginalPadding : icon.SmallPadding, TimeSpan.FromMilliseconds(ms)) { EasingFunction=easing });
+                icon.Glyph.BeginAnimation(Border.CornerRadiusProperty, new MorphRadiusAnimation(icon.Glyph.CornerRadius,
+                    opening ? icon.OriginalRadius : icon.SmallRadius, easing, ms));
                 AnimateValue(icon.Position, TranslateTransform.XProperty, rect.X, ms, easing);
                 AnimateValue(icon.Position, TranslateTransform.YProperty, rect.Y, ms, easing);
             }
@@ -128,11 +173,36 @@ namespace LaunchPad
             }
         }
 
+        private sealed class MorphRadiusAnimation : AnimationTimeline
+        {
+            private readonly CornerRadius _from, _to;
+            private readonly IEasingFunction _easing;
+            public MorphRadiusAnimation(CornerRadius from, CornerRadius to, IEasingFunction easing, double ms)
+            { _from=from; _to=to; _easing=easing; Duration=TimeSpan.FromMilliseconds(ms); }
+            public override Type TargetPropertyType => typeof(CornerRadius);
+            protected override Freezable CreateInstanceCore() => new MorphRadiusAnimation(_from,_to,_easing,Duration.TimeSpan.TotalMilliseconds);
+            public override object GetCurrentValue(object origin, object destination, AnimationClock clock)
+            {
+                double p=clock.CurrentProgress ?? 0; p=_easing?.Ease(p) ?? p;
+                double Mix(double a,double b)=>a+(b-a)*p;
+                return new CornerRadius(Mix(_from.TopLeft,_to.TopLeft),Mix(_from.TopRight,_to.TopRight),
+                    Mix(_from.BottomRight,_to.BottomRight),Mix(_from.BottomLeft,_to.BottomLeft));
+            }
+        }
+
         private void RestoreMovingIcons()
         {
             foreach (var icon in _movingIcons)
             {
                 FolderMorphLayer.Children.Remove(icon.Glyph);
+                icon.Glyph.BeginAnimation(FrameworkElement.WidthProperty, null);
+                icon.Glyph.BeginAnimation(FrameworkElement.HeightProperty, null);
+                icon.Glyph.BeginAnimation(Border.PaddingProperty, null);
+                icon.Glyph.BeginAnimation(Border.CornerRadiusProperty, null);
+                icon.Glyph.SetCurrentValue(FrameworkElement.WidthProperty, icon.OriginalWidth);
+                icon.Glyph.SetCurrentValue(FrameworkElement.HeightProperty, icon.OriginalHeight);
+                icon.Glyph.Padding = icon.OriginalPadding;
+                icon.Glyph.CornerRadius = icon.OriginalRadius;
                 icon.Glyph.RenderTransform = Transform.Identity;
                 icon.Glyph.RenderTransformOrigin=icon.OriginalOrigin;
                 icon.Glyph.Opacity = 1;
@@ -146,6 +216,8 @@ namespace LaunchPad
                 }
             }
             _movingIcons.Clear();
+            foreach (var detail in _thumbnailDetails) FolderMorphLayer.Children.Remove(detail);
+            _thumbnailDetails.Clear();
             _labelScales.Clear();
             FolderMorphLayer.Clip = null;
             _morphClip = null;

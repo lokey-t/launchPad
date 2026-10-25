@@ -38,6 +38,13 @@ static class Program {
  Key((FrameworkElement)Keyboard.FocusedElement,System.Windows.Input.Key.Right);
  Check(Keyboard.FocusedElement is Button rightButton && rightButton.DataContext is SearchResultRow,"Right navigates to next result");
  search.Focus();
+ search.Focus();search.CaretIndex=0;GamepadNavigationService.Dispatch(window,System.Windows.Input.Key.Right);
+ Check(Keyboard.FocusedElement==window.FindName("ThemeButton"),"controller leaves populated search for theme while results are open");
+ GamepadNavigationService.Dispatch(window,System.Windows.Input.Key.Right);
+ Check(Keyboard.FocusedElement==window.FindName("SettingsBtn"),"controller reaches settings while results are open");
+ search.Focus();search.CaretIndex=0;
+ Key(search,System.Windows.Input.Key.Right);
+ Check(Keyboard.FocusedElement==search,"keyboard keeps caret editing within populated search");
  Check(((SearchResultRow)files.Items[0]).Details.Contains("202"),"file row includes date and metadata");
  for(int i=0;i<100&&files.Items.Cast<SearchResultRow>().Any(r=>r.Icon==null);i++)Pump(100);
  Check(files.Items.Cast<SearchResultRow>().All(r=>r.Icon!=null&&r.Icon.IsFrozen),"computer results load frozen Windows Shell icons asynchronously");
@@ -47,6 +54,20 @@ static class Program {
  search.Text="项用";Pump(400);Check(added.Items.Count==1,"fuzzy query finds application in real search UI");
  search.Text="项目";search.Text="图标";Pump(500);Check(files.Items.Count==1&&((SearchResultRow)files.Items[0]).Name=="项目图标.svg","stale search cannot replace newest results");
  search.Clear();Check(panel.Visibility==Visibility.Collapsed,"clearing search restores homepage");
+ var activate=typeof(MainWindow).GetMethod("TryActivateSearchResult",BindingFlags.Instance|BindingFlags.NonPublic)!;
+ bool Activate(string path)=>(bool)activate.Invoke(window,new object[]{path})!;
+ var report=Path.Combine(disk,"项目报告.pdf");
+ Check(Activate(report)&&!Activate(report.ToUpperInvariant()),"double-click activation is accepted only once for the same file");
+ Check(Activate(Path.Combine(disk,"项目图标.svg")),"different search result can be opened immediately");
+ Check(!Activate(Path.Combine(disk,"项目图标.svg")),"repeated activation is suppressed after the first action completes");
+ Pump(System.Windows.Forms.SystemInformation.DoubleClickTime+50);
+ Check(Activate(Path.Combine(disk,"项目图标.svg")),"result can be opened again after the double-click interval");
+ search.Text="项目";Pump(400);window.Close();Pump(100);
+ Check(!window.IsVisible&&search.Text==""&&added.Items.Count==0&&files.Items.Count==0&&panel.Visibility==Visibility.Collapsed,"closing window clears query and search results");
+ window.Show();Pump(400);
+ Check(search.Text==""&&panel.Visibility==Visibility.Collapsed&&files.Items.Count==0,"reopening window stays on homepage without stale search results");
+ search.Text="图标";window.Hide();window.Show();Pump(400);
+ Check(search.Text==""&&files.Items.Count==0&&panel.Visibility==Visibility.Collapsed,"hiding during pending search prevents stale results after reopening");
  window.Hide();index.Dispose();app.Shutdown();
  }
 }

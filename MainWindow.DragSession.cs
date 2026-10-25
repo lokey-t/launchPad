@@ -165,7 +165,7 @@ public partial class MainWindow
             }
             return;
         }
-        if (!Contains(GridScroll, point)) { _dwellEntry = null; ResetDragPreview(); return; }
+        if (!Contains(GridScroll, point)) { _dwellEntry = null; RemoveGridDragPlaceholder(); return; }
         AutoScroll(GridScroll, point);
         var local = Root.TranslatePoint(point, IconGrid);
         var entry = FindEntry(IconGrid.InputHitTest(local) as DependencyObject);
@@ -216,6 +216,8 @@ public partial class MainWindow
 
     private int InsertionAt(ItemsControl control, Point point)
     {
+        if (Controls.VirtualizingWrapPanel.Find(control) is { } panel)
+            return panel.InsertionIndex(Root.TranslatePoint(point, panel));
         for (int i = 0; i < control.Items.Count; i++)
         {
             if (control.ItemContainerGenerator.ContainerFromIndex(i) is not FrameworkElement c) continue;
@@ -479,95 +481,101 @@ public partial class MainWindow
         CacheFolderGridGeometry();
     }
 
-    private void ResetDragPreview()
+    private Dictionary<AppEntry, Point> CaptureGridDragPositions()
     {
-        if (_dragPreview == null) return;
-        _dragPreview = null;
-        IconGrid.ItemsSource = _activeList;
         IconGrid.UpdateLayout();
-        foreach (var entry in _activeList)
+        var positions = new Dictionary<AppEntry, Point>();
+        foreach (var entry in RealizedGridEntries())
             if (IconGrid.ItemContainerGenerator.ContainerFromItem(entry) is FrameworkElement container)
-            {
-                container.RenderTransform = Transform.Identity;
-                container.Opacity = entry == _openFolder ? 0 : 1;
-            }
+                positions[entry] = container.TranslatePoint(new Point(), GridScroll);
+        return positions;
     }
 
-    private void RemoveGridDragPlaceholder()
+    private void AnimateGridDragPositions(Dictionary<AppEntry, Point> positions)
     {
-        if (_dragEntry == null || _activeList == null) return;
-        if (_dragPreview == null)
-        {
-            _dragPreview = new ObservableCollection<AppEntry>(_activeList);
-            IconGrid.ItemsSource = _dragPreview;
-        }
-        if (!_dragPreview.Contains(_dragEntry)) return;
-        var positions = new Dictionary<AppEntry, Point>();
-        foreach (var entry in _dragPreview)
-            if (IconGrid.ItemContainerGenerator.ContainerFromItem(entry) is FrameworkElement c)
-                positions[entry] = c.TranslatePoint(new Point(), IconGrid);
-        // This changes only the visual list; ownership is committed on mouse release.
-        _dragPreview.Remove(_dragEntry);
-        foreach (var entry in _dragPreview)
-            if (IconGrid.ItemContainerGenerator.ContainerFromItem(entry) is FrameworkElement c)
-                c.RenderTransform = Transform.Identity;
+        foreach (var entry in RealizedGridEntries())
+            if (IconGrid.ItemContainerGenerator.ContainerFromItem(entry) is FrameworkElement container)
+                container.RenderTransform = Transform.Identity;
+        // Layout may clamp the scroll offset when removing the final row. Use viewport coordinates
+        // for both snapshots so that the remaining icons compensate for that movement too.
         IconGrid.UpdateLayout();
-        foreach (var entry in _dragPreview)
+        double ms = MotionService.Duration(_app.Config, 190);
+        if (ms <= 0) return;
+        foreach (var entry in RealizedGridEntries())
         {
-            if (!positions.TryGetValue(entry, out var previous) ||
-                IconGrid.ItemContainerGenerator.ContainerFromItem(entry) is not FrameworkElement c) continue;
-            var current = c.TranslatePoint(new Point(), IconGrid);
+            if (entry == _dragEntry || !positions.TryGetValue(entry, out var previous) ||
+                IconGrid.ItemContainerGenerator.ContainerFromItem(entry) is not FrameworkElement container) continue;
+            var current = container.TranslatePoint(new Point(), GridScroll);
             var move = new TranslateTransform(previous.X - current.X, previous.Y - current.Y);
-            c.RenderTransform = move;
-            var duration = TimeSpan.FromMilliseconds(MotionService.Duration(_app.Config, 190));
+            if (Math.Abs(move.X) < .01 && Math.Abs(move.Y) < .01) continue;
+            container.RenderTransform = move;
+            var duration = TimeSpan.FromMilliseconds(ms);
             move.BeginAnimation(TranslateTransform.XProperty, new DoubleAnimation(move.X, 0, duration) { EasingFunction = MotionService.Easing(_app.Config) });
             move.BeginAnimation(TranslateTransform.YProperty, new DoubleAnimation(move.Y, 0, duration) { EasingFunction = MotionService.Easing(_app.Config) });
         }
     }
 
-    private void PreviewGridPlacement(int insertion)
+    private void ResetDragPreview()
+    {
+        if (_dragPreview == null) return;
+        var positions = CaptureGridDragPositions();
+        _dragPreview = null;
+        IconGrid.ItemsSource = _activeList;
+        AnimateGridDragPositions(positions);
+        foreach (var entry in RealizedGridEntries())
+            if (IconGrid.ItemContainerGenerator.ContainerFromItem(entry) is FrameworkElement container)
+                container.Opacity = entry == _openFolder ? 0 : _dragging && entry == _dragEntry ? .16 : 1;
+    }
+
+    private void RemoveGridDragPlaceholder()
     {
         if (_dragEntry == null || _activeList == null) return;
+        var source = _dragPreview ?? _activeList;
+        if (!source.Contains(_dragEntry)) return;
+        // Capture before changing ItemsSource; replacing it can recreate every item container.
+        var positions = CaptureGridDragPositions();
         if (_dragPreview == null)
         {
             _dragPreview = new ObservableCollection<AppEntry>(_activeList);
-            if (!_dragPreview.Contains(_dragEntry)) _dragPreview.Add(_dragEntry);
             IconGrid.ItemsSource = _dragPreview;
-            IconGrid.UpdateLayout();
+        }
+        _dragPreview.Remove(_dragEntry);
+        AnimateGridDragPositions(positions);
+    }
+
+    private void PreviewGridPlacement(int insertion)
+    {
+        if (_dragEntry == null || _activeList == null) return;
+        if (_dragPreview != null && _dragPreview.Contains(_dragEntry))
+        {
+            int slot = _dragPreview.IndexOf(_dragEntry);
+            int desired = Math.Clamp(insertion - (slot < insertion ? 1 : 0), 0, _dragPreview.Count - 1);
+            if (slot == desired)
+            {
+                int originalSlot = _activeList.IndexOf(_dragEntry);
+                _dropIndex = slot + (originalSlot >= 0 && originalSlot <= slot ? 1 : 0);
+                return;
+            }
+        }
+        var positions = CaptureGridDragPositions();
+        bool changed = false;
+        if (_dragPreview == null)
+        {
+            _dragPreview = new ObservableCollection<AppEntry>(_activeList);
+            IconGrid.ItemsSource = _dragPreview;
+            changed = true;
         }
         if (!_dragPreview.Contains(_dragEntry))
         {
             _dragPreview.Insert(Math.Clamp(insertion, 0, _dragPreview.Count), _dragEntry);
-            IconGrid.UpdateLayout();
+            changed = true;
         }
         int old = _dragPreview.IndexOf(_dragEntry);
         int next = Math.Clamp(insertion - (old < insertion ? 1 : 0), 0, _dragPreview.Count - 1);
-        if (old != next)
-        {
-            var positions = new Dictionary<AppEntry, Point>();
-            foreach (var entry in _dragPreview)
-                if (IconGrid.ItemContainerGenerator.ContainerFromItem(entry) is FrameworkElement c)
-                    positions[entry] = c.TranslatePoint(new Point(), IconGrid);
-            _dragPreview.Move(old, next);
-            foreach (var entry in _dragPreview)
-                if (IconGrid.ItemContainerGenerator.ContainerFromItem(entry) is FrameworkElement c)
-                    c.RenderTransform = Transform.Identity;
-            IconGrid.UpdateLayout();
-            foreach (var entry in _dragPreview)
-            {
-                if (entry == _dragEntry || !positions.TryGetValue(entry, out var previous) ||
-                    IconGrid.ItemContainerGenerator.ContainerFromItem(entry) is not FrameworkElement c) continue;
-                var current = c.TranslatePoint(new Point(), IconGrid);
-                var move = new TranslateTransform(previous.X - current.X, previous.Y - current.Y);
-                c.RenderTransform = move;
-                var duration = TimeSpan.FromMilliseconds(MotionService.Duration(_app.Config, 190));
-                move.BeginAnimation(TranslateTransform.XProperty, new DoubleAnimation(move.X, 0, duration) { EasingFunction = MotionService.Easing(_app.Config) });
-                move.BeginAnimation(TranslateTransform.YProperty, new DoubleAnimation(move.Y, 0, duration) { EasingFunction = MotionService.Easing(_app.Config) });
-            }
-        }
+        if (old != next) { _dragPreview.Move(old, next); changed = true; }
+        if (changed) AnimateGridDragPositions(positions);
         if (IconGrid.ItemContainerGenerator.ContainerFromItem(_dragEntry) is FrameworkElement placeholder)
             placeholder.Opacity = .16;
-        // Convert the preview slot back to the pre-removal index expected by the move service.
         int original = _activeList.IndexOf(_dragEntry);
         _dropIndex = next + (original >= 0 && original <= next ? 1 : 0);
     }

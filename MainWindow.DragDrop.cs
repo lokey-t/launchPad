@@ -173,10 +173,13 @@ namespace LaunchPad
 			}
 		}
 
+        private IEnumerable<AppEntry> RealizedGridEntries() => Controls.VirtualizingWrapPanel.Find(IconGrid) is { } panel
+            ? panel.RealizedContainers.Select(c => c.DataContext).OfType<AppEntry>()
+            : IconGrid.Items.OfType<AppEntry>();
 		private void CapturePositions()
 		{
 			_oldPositions.Clear();
-			foreach (object item in (IEnumerable)IconGrid.Items)
+			foreach (object item in RealizedGridEntries())
 			{
 				if (item is AppEntry appEntry && IconGrid.ItemContainerGenerator.ContainerFromItem(appEntry) is FrameworkElement frameworkElement)
 				{
@@ -255,6 +258,8 @@ namespace LaunchPad
 
 		private int ComputeInsertIndex(System.Windows.Point pos)
 		{
+            if (Controls.VirtualizingWrapPanel.Find(IconGrid) is { } panel)
+                return panel.InsertionIndex(IconGrid.TranslatePoint(pos, panel));
 			ObservableCollection<AppEntry> dragSourceList = _dragSourceList;
 			if (dragSourceList == null || dragSourceList.Count == 0)
 			{
@@ -338,6 +343,8 @@ namespace LaunchPad
 
 		private int colsOfFirstRow(out double tileW)
 		{
+            if (Controls.VirtualizingWrapPanel.Find(IconGrid) is { } panel)
+            { tileW = panel.ItemWidth; return panel.Columns; }
 			tileW = 0.0;
 			if (_dragSourceList == null || _dragSourceList.Count == 0)
 			{

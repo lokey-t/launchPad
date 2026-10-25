@@ -47,7 +47,7 @@
                     PreviewKeyDown="SearchResult_KeyDown" Click="AddedSearchResult_Click" ToolTip="{Binding Path}" Tag="{Binding}">
                 <StackPanel HorizontalAlignment="Center">
                     <controls:IconSurface Width="52" Height="52" CornerRadius="12" Padding="5" loc:IconHoverMotion.Enabled="True">
-                        <Image Stretch="Uniform"><Image.Source><MultiBinding Converter="{StaticResource IconConv}"><Binding/><Binding Path="CustomIconPath"/></MultiBinding></Image.Source></Image>
+                        <Image Stretch="Uniform" controls:AsyncIcon.Entry="{Binding}"/>
                     </controls:IconSurface>
                     <TextBlock Text="{Binding Name}" Width="78" FontSize="11" TextAlignment="Center" TextTrimming="CharacterEllipsis" Margin="0,7,0,0" Foreground="{DynamicResource TextPrimaryBrush}"/>
                 </StackPanel>
@@ -78,7 +78,7 @@
 
         <!-- 应用格子：图标 + 名称 -->
         <DataTemplate DataType="{x:Type models:AppItem}">
-            <Border x:Name="Tile" Width="{Binding TileWidth, RelativeSource={RelativeSource AncestorType=Window}}"
+            <Border Focusable="True" x:Name="Tile" Width="{Binding TileWidth, RelativeSource={RelativeSource AncestorType=Window}}"
                     Height="{Binding TileHeight, RelativeSource={RelativeSource AncestorType=Window}}"
                     Background="Transparent" CornerRadius="12" Cursor="Hand"
                     Tag="{Binding}">
@@ -90,7 +90,7 @@
                             Height="{Binding IconBox, RelativeSource={RelativeSource AncestorType=Window}}"
                             CornerRadius="12"  Padding="5">
                         <!-- 图标不裁剪：由容器约束，超出格子时按比例缩放完整显示 -->
-                        <Image Stretch="Uniform"><Image.Source><MultiBinding Converter="{StaticResource IconConv}"><Binding /><Binding Path="CustomIconPath" /></MultiBinding></Image.Source></Image>
+                        <Image Stretch="Uniform" controls:AsyncIcon.Entry="{Binding}"/>
                     </controls:IconSurface>
                     <TextBlock Text="{Binding Name}" FontSize="11"
                                Foreground="{DynamicResource TextSecondaryBrush}"
@@ -102,7 +102,7 @@
 
         <!-- 文件夹内应用格子：展开尺寸固定，过渡由卡片渲染变换完成。 -->
         <DataTemplate x:Key="FolderItemTemplate">
-            <Border Width="{Binding TileIconW, RelativeSource={RelativeSource AncestorType=Window}}"
+            <Border Focusable="True" Width="{Binding TileIconW, RelativeSource={RelativeSource AncestorType=Window}}"
                     Height="{Binding TileIconH, RelativeSource={RelativeSource AncestorType=Window}}"
                     Margin="{Binding TileIconM, RelativeSource={RelativeSource AncestorType=Window}}"
                     Background="Transparent" CornerRadius="12" Cursor="Hand" Tag="{Binding}">
@@ -114,7 +114,7 @@
                             Height="{Binding TileIconInner, RelativeSource={RelativeSource AncestorType=Window}}"
                             CornerRadius="10"  Padding="3">
                         <!-- 图标不裁剪：由容器约束，超出时按比例缩放完整显示 -->
-                        <Image Stretch="Uniform"><Image.Source><MultiBinding Converter="{StaticResource IconConv}"><Binding /><Binding Path="CustomIconPath" /></MultiBinding></Image.Source></Image>
+                        <Image Stretch="Uniform" controls:AsyncIcon.Entry="{Binding}"/>
                     </controls:IconSurface>
                     <TextBlock Text="{Binding Name}" FontSize="{Binding TileNameSize, RelativeSource={RelativeSource AncestorType=Window}}"
                                Height="{Binding TileNameH, RelativeSource={RelativeSource AncestorType=Window}}"
@@ -137,7 +137,7 @@
                             Height="{Binding ThumbInner, RelativeSource={RelativeSource AncestorType=Window}}"
                             CornerRadius="8"
                              Padding="1">
-                        <Image Stretch="Uniform"><Image.Source><MultiBinding Converter="{StaticResource IconConv}"><Binding /><Binding Path="CustomIconPath" /></MultiBinding></Image.Source></Image>
+                        <Image Stretch="Uniform" controls:AsyncIcon.Entry="{Binding}"/>
                     </controls:IconSurface>
                 </StackPanel>
             </Border>
@@ -150,7 +150,7 @@
              （间隙从小到大）、列数变多、边框淡入、标题从底部小字变为顶部大字、角标淡出，关闭完全反向。
              注意：结构与下方 FolderOverlay 弹窗保持同构，修改时必须同步。 -->
         <DataTemplate DataType="{x:Type models:AppFolder}">
-            <Border x:Name="FBody" Width="{Binding TileWidth, RelativeSource={RelativeSource AncestorType=Window}}"
+            <Border Focusable="True" x:Name="FBody" Width="{Binding TileWidth, RelativeSource={RelativeSource AncestorType=Window}}"
                     Height="{Binding TileHeight, RelativeSource={RelativeSource AncestorType=Window}}"
                     Background="Transparent"
                     BorderThickness="0" CornerRadius="12" Padding="2" ClipToBounds="True" Cursor="Hand" Tag="{Binding}">
@@ -299,7 +299,7 @@
                 </Grid>
 
                 <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
-                    <Border Background="{DynamicResource SearchBgBrush}" CornerRadius="10"
+                    <Border x:Name="SearchContainer" Background="{DynamicResource SearchBgBrush}" CornerRadius="10"
                             Width="190" Height="32" Margin="0,0,10,0">
                         <Grid>
                             <Grid.ColumnDefinitions>
@@ -308,7 +308,7 @@
                             </Grid.ColumnDefinitions>
                     <TextBlock Text="🔍" FontSize="12" Foreground="{DynamicResource TextHintBrush}"
                                        Margin="10,0,4,0" VerticalAlignment="Center" />
-                            <TextBox x:Name="SearchBox" Grid.Column="1" Background="Transparent"
+                            <TextBox x:Name="SearchBox" loc:NavigationBehavior.FocusTarget="{Binding ElementName=SearchContainer}" Grid.Column="1" Background="Transparent"
                                      BorderThickness="0" Foreground="{DynamicResource TextPrimaryBrush}"
                                      FontSize="12" VerticalContentAlignment="Center"
                                      TextChanged="SearchBox_TextChanged" />
@@ -388,13 +388,15 @@
                     </ContextMenu>
                 </ScrollViewer.ContextMenu>
                 <StackPanel>
-                <ItemsControl x:Name="IconGrid" Background="Transparent"
+                <ItemsControl x:Name="IconGrid" Background="Transparent" VirtualizingPanel.VirtualizationMode="Recycling"
                               PreviewMouseLeftButtonDown="Grid_MouseDown"
                               PreviewMouseMove="Grid_MouseMove"
                               PreviewMouseLeftButtonUp="Grid_MouseUp">
                     <ItemsControl.ItemsPanel>
                         <ItemsPanelTemplate>
-                            <WrapPanel x:Name="Wrap" />
+                            <controls:VirtualizingWrapPanel x:Name="Wrap"
+                                ItemWidth="{Binding TileWidth, RelativeSource={RelativeSource AncestorType=Window}}"
+                                ItemHeight="{Binding TileHeight, RelativeSource={RelativeSource AncestorType=Window}}" />
                         </ItemsPanelTemplate>
                     </ItemsControl.ItemsPanel>
                 </ItemsControl>

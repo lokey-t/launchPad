@@ -1,4 +1,4 @@
-﻿using System.Windows;
+using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
 using LaunchPad.Models;
@@ -87,7 +87,6 @@ public sealed class OnboardingWindow : Window
             _description.Text=T("选择启动与添加应用的方式。","Choose how LaunchPad starts and imports apps.");
             Toggle(T("登录 Windows 时自动启动","Launch when signing in to Windows"),_draft.AutoStart,v=>_draft.AutoStart=v);
             Toggle(T("自动启动时先收起到托盘","Start minimized to tray at sign-in"),_draft.MinimizeToTray,v=>_draft.MinimizeToTray=v);
-            Toggle(T("解析快捷方式，链接到原文件","Resolve shortcuts to their target files"),_draft.ResolveShortcuts,v=>_draft.ResolveShortcuts=v);
             Choice(T("打开应用的方式","Launch apps with"),new[]{T("单击","Single click"),T("双击","Double click")},_draft.LaunchMode=="Double"?1:0,i=>_draft.LaunchMode=i==1?"Double":"Single");
         }
         else

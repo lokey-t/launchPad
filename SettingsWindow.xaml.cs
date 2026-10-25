@@ -25,6 +25,7 @@ public partial class SettingsWindow : Window
     }
     private bool _capturing;
     private bool _refreshing;
+    private bool _startupChanging;
     private int _pendingMods = -1;
     private int _pendingKey;
 
@@ -68,8 +69,8 @@ public partial class SettingsWindow : Window
         var c = _app.Config;
         LanguageChoice.SelectedIndex=c.Language=="en-US"?1:0;
         AutoStartToggle.IsChecked = c.AutoStart;
+        AdminAutoStartToggle.IsChecked = c.AutoStartAsAdministrator;
         MinimizeTrayToggle.IsChecked = c.MinimizeToTray;
-        ResolveShortcutsToggle.IsChecked=c.ResolveShortcuts;
         SingleClickToggle.IsChecked = c.LaunchMode == "Single";
         HideAfterLaunchToggle.IsChecked = c.HideAfterLaunch;
         HideOnFocusLostToggle.IsChecked = c.HideOnFocusLost;
@@ -147,12 +148,6 @@ public partial class SettingsWindow : Window
         RefreshFromConfig();
     }
 
-    private void ResolveShortcuts_Changed(object sender,RoutedEventArgs e)
-    {
-        if(_refreshing) return;
-        _app.Config.ResolveShortcuts=ResolveShortcutsToggle.IsChecked==true;
-        _app.SaveConfig();
-    }
     private void Language_Changed(object sender, SelectionChangedEventArgs e)
     {
         if(_refreshing || LanguageChoice.SelectedItem is not ComboBoxItem choice) return;
@@ -225,9 +220,35 @@ public partial class SettingsWindow : Window
 
     // ---------- 常规 ----------
 
-    private void AutoStart_Changed(object sender, RoutedEventArgs e)
+    private async void AutoStart_Changed(object sender, RoutedEventArgs e)
     {
-        _app.Config.AutoStart = AutoStartToggle.IsChecked == true;
+        if (_refreshing || _startupChanging) return;
+        var enabled = AutoStartToggle.IsChecked == true;
+        var administrator = AdminAutoStartToggle.IsChecked == true;
+        if (ReferenceEquals(sender, AdminAutoStartToggle) && administrator) enabled = true;
+        if (!enabled) administrator = false;
+        _startupChanging = true;
+        AutoStartToggle.IsEnabled = AdminAutoStartToggle.IsEnabled = false;
+        try
+        {
+            await StartupService.ConfigureAsync(enabled, administrator);
+            _app.Config.AutoStart = enabled;
+            _app.Config.AutoStartAsAdministrator = administrator;
+            _app.SaveConfig();
+        }
+        catch (System.ComponentModel.Win32Exception ex) when (ex.NativeErrorCode == 1223) { }
+        catch (Exception)
+        {
+            MessageBox.Show(AppLanguage.T("无法修改自启设置。请使用当前 Windows 管理员账户授权，并确认任务计划程序服务可用。"),
+                "LaunchPad", MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
+        finally
+        {
+            AutoStartToggle.IsChecked = _app.Config.AutoStart;
+            AdminAutoStartToggle.IsChecked = _app.Config.AutoStartAsAdministrator;
+            AutoStartToggle.IsEnabled = AdminAutoStartToggle.IsEnabled = true;
+            _startupChanging = false;
+        }
     }
 
     private void Tray_Changed(object sender, RoutedEventArgs e)
