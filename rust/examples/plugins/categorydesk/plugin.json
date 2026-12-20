@@ -1,0 +1,20 @@
+{
+  "id": "launchpad.category-desk",
+  "name": "分类工作台",
+  "version": "1.2.0",
+  "apiVersion": 2,
+  "author": "LaunchPad",
+  "runtime": "webPage",
+  "icon": "icon.svg",
+  "description": "分类工作台：待办、便签和本分类文件的只读预览。跟随主题与语言，不访问其他分类，不修改磁盘文件。",
+  "pages": [
+    {
+      "id": "desk",
+      "name": "工作台",
+      "entry": "index.html"
+    }
+  ],
+  "permissions": [
+    "category.files.read"
+  ]
+}

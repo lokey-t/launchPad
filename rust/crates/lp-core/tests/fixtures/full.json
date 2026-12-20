@@ -1,0 +1,178 @@
+{
+  "Language": "zh-CN",
+  "IgnoredUpdateVersion": "1.9.0",
+  "OnboardingPending": false,
+  "ResolveShortcuts": true,
+  "AutoBackup": true,
+  "GlobalTheme": {
+    "SourceVersion": "1.0.0.0",
+    "Name": "云白",
+    "BaseTheme": "Light",
+    "Material": "Frosted",
+    "OverrideMaterial": null,
+    "Accent": "#2E6D99",
+    "Surface": "#FFFFFF",
+    "Text": "#1F2328",
+    "OverrideColors": true,
+    "OverrideBackground": true,
+    "BackgroundPath": "D:\\Wallpapers\\bg.png",
+    "BackgroundDim": 0.4,
+    "GlassBlurStrength": 0.75,
+    "GlassColorDepth": 0.65,
+    "GlassOpacity": -1.0,
+    "OverrideIcons": true,
+    "IconBackground": "#FFFFFF",
+    "IconOpacity": 0.2,
+    "IconBorderMode": "plugin:compat.effects:glass",
+    "IconFallbackMode": "Line",
+    "IconBorderColor": "#DCEFF7",
+    "IconBorderWidth": 1.5,
+    "IconShadowDirection": 315.0,
+    "IconShadowDepth": 4.0,
+    "IconShadowStrength": 0.35,
+    "IconEffects": {
+      "plugin:compat.effects:glass": {
+        "Strength": 0.7,
+        "BorderScale": 1.1,
+        "Speed": 1.2
+      }
+    }
+  },
+  "ShowThemeButton": true,
+  "HotkeyModifiers": 3,
+  "HotkeyKey": 81,
+  "AutoStart": true,
+  "AutoStartAsAdministrator": false,
+  "MinimizeToTray": true,
+  "Theme": "System",
+  "AnimationMode": "Balanced",
+  "FolderHoverSeconds": 1.5,
+  "CategoryHoverSeconds": 2.5,
+  "IconSize": "Large",
+  "Position": "Last",
+  "LastLeft": 320.5,
+  "LastTop": 180.25,
+  "LaunchMode": "Double",
+  "HideOnFocusLost": true,
+  "HideAfterLaunch": true,
+  "AllowCategoryHotkeyToClose": true,
+  "Categories": [
+    {
+      "PluginPage": null,
+      "ThemeOverride": {
+        "SourceVersion": "99.0.0",
+        "Name": "午夜",
+        "BaseTheme": "Dark",
+        "Material": "Solid",
+        "OverrideMaterial": true,
+        "Accent": "#93B4FA",
+        "Surface": "#20242C",
+        "Text": "#F2F4F8",
+        "OverrideColors": true,
+        "OverrideBackground": false,
+        "BackgroundPath": null,
+        "BackgroundDim": 0.35,
+        "GlassBlurStrength": -1.0,
+        "GlassColorDepth": 0.7,
+        "GlassOpacity": -1.0,
+        "OverrideIcons": true,
+        "IconBackground": "#20242C",
+        "IconOpacity": 0.5,
+        "IconBorderMode": "plugin:compat.effects:glass",
+        "IconFallbackMode": "None",
+        "IconBorderColor": "#93B4FA",
+        "IconBorderWidth": 2.0,
+        "IconShadowDirection": 270.0,
+        "IconShadowDepth": 3.0,
+        "IconShadowStrength": 0.4,
+        "IconEffects": {
+          "plugin:compat.effects:glass": {
+            "Strength": 0.25,
+            "BorderScale": 1.0,
+            "Speed": 0.9
+          }
+        }
+      },
+      "Id": "cat00000000000000000000000000001",
+      "Name": "工作",
+      "Entries": [
+        {
+          "kind": "app",
+          "Id": "app00000000000000000000000000001",
+          "AddedAt": "2026-12-01T10:15:30+08:00",
+          "LastOpenedAt": "2026-12-12T14:30:00Z",
+          "Name": "VS Code",
+          "IconBackground": "#1E1E1E",
+          "IconOpacity": 0.9,
+          "CustomIconPath": null,
+          "Path": "C:\\Program Files\\Microsoft VS Code\\Code.exe",
+          "Args": "--new-window",
+          "WorkingDirectory": "D:\\Projects"
+        },
+        {
+          "kind": "folder",
+          "Id": "fld00000000000000000000000000001",
+          "AddedAt": "2026-11-20T08:00:00+08:00",
+          "LastOpenedAt": null,
+          "Name": "办公套件",
+          "Items": [
+            {
+              "Id": "app00000000000000000000000000002",
+              "AddedAt": "2026-11-20T08:01:00+08:00",
+              "LastOpenedAt": null,
+              "Name": "记事本",
+              "IconBackground": null,
+              "IconOpacity": null,
+              "CustomIconPath": null,
+              "Path": "C:\\Windows\\System32\\notepad.exe",
+              "Args": null,
+              "WorkingDirectory": null
+            },
+            {
+              "Id": "app00000000000000000000000000003",
+              "AddedAt": null,
+              "LastOpenedAt": null,
+              "Name": "快捷方式",
+              "IconBackground": null,
+              "IconOpacity": null,
+              "CustomIconPath": "D:\\Icons\\shortcut.png",
+              "Path": "C:\\Users\\Demo\\Desktop\\App.lnk",
+              "Args": null,
+              "WorkingDirectory": null
+            }
+          ]
+        }
+      ],
+      "HotkeyModifiers": 6,
+      "HotkeyKey": 87
+    },
+    {
+      "PluginPage": "plugin:demo.notes:main",
+      "ThemeOverride": null,
+      "Id": "cat00000000000000000000000000002",
+      "Name": "工具",
+      "Entries": [
+        {
+          "kind": "app",
+          "Id": "app00000000000000000000000000004",
+          "AddedAt": "2026-12-10T09:00:00+08:00",
+          "LastOpenedAt": "2026-12-11T18:00:00+08:00",
+          "Name": "终端",
+          "IconBackground": null,
+          "IconOpacity": null,
+          "CustomIconPath": null,
+          "Path": "wt.exe",
+          "Args": null,
+          "WorkingDirectory": null
+        }
+      ],
+      "HotkeyModifiers": 0,
+      "HotkeyKey": 0
+    }
+  ],
+  "GlobalOrder": [
+    "app00000000000000000000000000001",
+    "fld00000000000000000000000000001",
+    "app00000000000000000000000000004"
+  ]
+}

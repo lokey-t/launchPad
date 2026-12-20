@@ -1,0 +1,20 @@
+{
+  "Id": "launchpad.neumorphic-icons",
+  "Name": "图标新拟态风",
+  "Version": "1.0.0",
+  "Author": "LaunchPad",
+  "ApiVersion": 1,
+  "Runtime": "Appearance",
+  "Icon": "icon.svg",
+  "Description": "启用后，在主题中心 → 图标外观 → 边框样式中选择“新拟态”。柔和的双向阴影与高光跟随当前主题，停用后恢复普通外观，再次启用恢复效果。",
+  "IconStyles": [
+    {
+      "Id": "neumorphic",
+      "Name": "新拟态",
+      "Renderer": "Neumorphic"
+    }
+  ],
+  "Permissions": [],
+  "Commands": [],
+  "Settings": []
+}

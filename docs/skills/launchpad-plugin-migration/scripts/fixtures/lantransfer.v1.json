@@ -1,0 +1,17 @@
+{
+  "Id": "launchpad.lan-transfer",
+  "Name": "跨设备传文件",
+  "Version": "1.2.0",
+  "Author": "LaunchPad",
+  "ApiVersion": 1,
+  "Runtime": "SharedDotNet",
+  "DotNetMajor": 8,
+  "Executable": "LanTransfer.dll",
+  "HasWindow": true,
+  "Icon": "icon.svg",
+  "Description": "同一局域网内互传文本和文件。AES-256-GCM 内容加密，无证书提示；仅用于可信 Wi-Fi，HTTP 页面不防主动篡改。关闭窗口后连接失效。",
+  "Permissions": [],
+  "Commands": [],
+  "Settings": [],
+  "SupportsHotkey": true
+}

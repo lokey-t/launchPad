@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>分类工作台</title>
+  <style>
+    body { margin: 0; padding: 16px; font-family: "Microsoft YaHei UI", "Segoe UI", sans-serif; background: var(--surface, #f7f8fa); color: var(--text, #1f2328); }
+    .card { border-radius: 12px; padding: 14px; border: 1px solid rgba(127,127,127,.25); background: rgba(255,255,255,.25); }
+    h1 { font-size: 16px; margin: 0 0 8px; }
+    p { font-size: 12px; opacity: .75; margin: 0 0 10px; }
+    li { font-size: 12px; margin: 2px 0; }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h1 id="title">分类工作台</h1>
+    <p id="summary">等待 LaunchPad 发送分类上下文…</p>
+    <ul id="files"></ul>
+  </div>
+  <script>
+    // API v2 page sample: messages are unchanged from v1; context.apiVersion is 2.
+    const title = document.getElementById('title');
+    const summary = document.getElementById('summary');
+    const files = document.getElementById('files');
+    function applyContext(data) {
+      if (!data || data.type !== 'context') return;
+      document.documentElement.style.setProperty('--surface', data.theme.surface);
+      document.documentElement.style.setProperty('--text', data.theme.text);
+      title.textContent = data.category ? data.category.name : '分类工作台';
+      summary.textContent = (data.language || 'zh-CN') + ' · API v' + (data.apiVersion || 2);
+      if (window.chrome && window.chrome.webview) {
+        window.chrome.webview.postMessage({ type: 'files.list', requestId: 'list-1', offset: 0, limit: 50 });
+      }
+    }
+    if (window.chrome && window.chrome.webview) {
+      window.chrome.webview.addEventListener('message', event => {
+        const data = event.data;
+        if (data && data.type === 'files.result' && data.requestId === 'list-1' && data.ok) {
+          files.innerHTML = '';
+          for (const item of data.result.items) {
+            const li = document.createElement('li');
+            li.textContent = item.name;
+            files.appendChild(li);
+          }
+        }
+        applyContext(data);
+      });
+      window.chrome.webview.postMessage({ type: 'ready' });
+    }
+  </script>
+</body>
+</html>

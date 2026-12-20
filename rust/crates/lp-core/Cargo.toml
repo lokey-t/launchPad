@@ -1,0 +1,18 @@
+[package]
+name = "lp-core"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+anyhow.workspace = true
+pinyin.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+sha2.workspace = true
+thiserror.workspace = true
+time.workspace = true
+tiny-skia.workspace = true
+unicode-normalization.workspace = true
+uuid.workspace = true
+zip.workspace = true

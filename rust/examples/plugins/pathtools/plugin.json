@@ -1,0 +1,22 @@
+{
+  "id": "sample.path-tools",
+  "name": "Path Tools / 路径工具",
+  "version": "1.0.0",
+  "apiVersion": 2,
+  "author": "LaunchPad examples",
+  "description": "Search one folder with path; copy an entry path or open its parent / 输入 path 搜索指定文件夹，支持右键复制路径或打开所在目录",
+  "runtime": "native",
+  "executable": "PathTools.exe",
+  "lifetime": "session",
+  "icon": "icon.svg",
+  "searchPrefix": "path",
+  "permissions": ["context.read", "clipboard.write", "files.open"],
+  "commands": [
+    { "id": "open", "title": "Open configured folder / 打开指定文件夹", "context": false },
+    { "id": "copy-path", "title": "Copy path / 复制路径", "context": true },
+    { "id": "parent", "title": "Open parent folder / 打开所在目录", "context": true }
+  ],
+  "settings": [
+    { "key": "folder", "title": "Folder to search (empty = Desktop) / 搜索文件夹（留空为桌面）", "default": "" }
+  ]
+}

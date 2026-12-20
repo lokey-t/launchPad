@@ -1,0 +1,59 @@
+{
+  "Language": "zh-CN",
+  "GlobalTheme": {
+    "Name": "未来主题",
+    "IconEffects": {
+      "plugin:compat.effects:glass": {
+        "Strength": 0.7,
+        "FutureParameter": 42
+      }
+    },
+    "FutureShader": "raymarch-v3"
+  },
+  "Categories": [
+    {
+      "Id": "cat-unknown-test-01",
+      "Name": "混合",
+      "Entries": [
+        {
+          "kind": "app",
+          "Id": "app-1",
+          "Name": "计算器",
+          "Path": "calc.exe",
+          "CustomTags": ["math", "fast"]
+        },
+        {
+          "kind": "widget",
+          "Id": "widget-keep-01",
+          "Name": "天气组件",
+          "WidgetSize": "2x2",
+          "RefreshSeconds": 300
+        },
+        {
+          "kind": "folder",
+          "Id": "folder-1",
+          "Name": "文件夹",
+          "Items": [
+            {
+              "Id": "sub-1",
+              "Name": "画图",
+              "Path": "mspaint.exe",
+              "SubExtra": { "pinned": true }
+            }
+          ],
+          "FolderExtra": "keep-me"
+        }
+      ],
+      "CategoryExtra": [1, 2, 3]
+    }
+  ],
+  "GlobalOrder": [
+    "app-1",
+    "widget-keep-01",
+    "folder-1"
+  ],
+  "FutureRootFlag": true,
+  "FutureRootMeta": {
+    "nestedKey": "keepCase"
+  }
+}

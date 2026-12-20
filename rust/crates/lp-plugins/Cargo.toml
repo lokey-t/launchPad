@@ -1,0 +1,20 @@
+[package]
+name = "lp-plugins"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+crossbeam-channel.workspace = true
+lp-core.workspace = true
+lp-plugin-sdk.workspace = true
+parking_lot.workspace = true
+serde_json.workspace = true
+sha2.workspace = true
+thiserror.workspace = true
+time.workspace = true
+uuid.workspace = true
+webview2-com.workspace = true
+windows-webview = { workspace = true, features = ["Win32_UI_Shell"] }
+windows.workspace = true
+zip.workspace = true

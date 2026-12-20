@@ -1,0 +1,15 @@
+[package]
+name = "lp-search"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+crossbeam-channel.workspace = true
+notify.workspace = true
+parking_lot.workspace = true
+windows.workspace = true
+
+[dev-dependencies]
+lp-core.workspace = true
+uuid.workspace = true

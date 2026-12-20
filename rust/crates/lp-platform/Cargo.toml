@@ -1,0 +1,26 @@
+[package]
+name = "lp-platform"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+anyhow.workspace = true
+crossbeam-channel.workspace = true
+egui.workspace = true
+image.workspace = true
+lp-core.workspace = true
+memmap2.workspace = true
+parking_lot.workspace = true
+raw-window-handle.workspace = true
+serde_json.workspace = true
+time.workspace = true
+tray-icon.workspace = true
+uuid.workspace = true
+windows.workspace = true
+windows-core.workspace = true
+windows-collections.workspace = true
+windows-numerics.workspace = true
+
+[dev-dependencies]
+windows.workspace = true

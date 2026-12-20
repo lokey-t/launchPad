@@ -1,0 +1,13 @@
+[package]
+name = "pathtools-plugin"
+version = "1.0.0"
+edition = "2024"
+
+[workspace]
+
+[[bin]]
+name = "PathTools"
+path = "src/main.rs"
+
+[dependencies]
+lp-plugin-sdk = { path = "../../../plugin-sdk/rust/lp-plugin-sdk" }

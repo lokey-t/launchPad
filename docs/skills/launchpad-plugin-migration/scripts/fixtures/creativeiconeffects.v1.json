@@ -1,0 +1,178 @@
+{
+  "Id": "launchpad.creative-icon-effects",
+  "Name": "创意图标效果",
+  "Version": "1.0.0",
+  "ApiVersion": 1,
+  "Author": "LaunchPad",
+  "Runtime": "Appearance",
+  "Icon": "icon.svg",
+  "Description": "在主题中心 → 图标外观中选择柔光霓虹、拉丝金属或纸张浮雕。支持效果强度、装饰线宽与动画速度调整；无需运行后台程序。",
+  "IconStyles": [
+    {
+      "Id": "soft-neon",
+      "Name": "柔光霓虹",
+      "Renderer": "Declarative",
+      "Effect": {
+        "Version": 1,
+        "Layers": [
+          {
+            "Kind": "Shadow",
+            "Color": "$accent",
+            "Opacity": 0.65,
+            "Blur": 10
+          },
+          {
+            "Kind": "Fill",
+            "Color": "$surface",
+            "Gradient": [
+              {
+                "Color": "$surface",
+                "Offset": 0
+              },
+              {
+                "Color": "$background",
+                "Offset": 1
+              }
+            ]
+          },
+          {
+            "Kind": "Stroke",
+            "Color": "$accent",
+            "Width": 1.8,
+            "Opacity": 0.9
+          }
+        ],
+        "Hover": {
+          "Scale": 1.05,
+          "Y": -2,
+          "Duration": 220
+        },
+        "Press": {
+          "Scale": 0.93,
+          "Duration": 100
+        },
+        "PulseOpacity": 0.72,
+        "PulseDuration": 1600
+      }
+    },
+    {
+      "Id": "brushed-metal",
+      "Name": "拉丝金属",
+      "Renderer": "Declarative",
+      "Effect": {
+        "Version": 1,
+        "Layers": [
+          {
+            "Kind": "Shadow",
+            "Color": "#000000",
+            "Blur": 6,
+            "X": 2,
+            "Y": 3,
+            "Opacity": 0.3
+          },
+          {
+            "Kind": "Fill",
+            "Angle": 65,
+            "Gradient": [
+              {
+                "Color": "$surface",
+                "Offset": 0
+              },
+              {
+                "Color": "#9DA7B4",
+                "Offset": 0.35
+              },
+              {
+                "Color": "#EEF2F7",
+                "Offset": 0.5
+              },
+              {
+                "Color": "#8693A4",
+                "Offset": 0.75
+              },
+              {
+                "Color": "$surface",
+                "Offset": 1
+              }
+            ]
+          },
+          {
+            "Kind": "Stripes",
+            "Color": "#FFFFFF",
+            "Opacity": 0.16,
+            "Width": 0.4,
+            "Spacing": 3,
+            "Angle": -15
+          },
+          {
+            "Kind": "Stroke",
+            "Gradient": [
+              {
+                "Color": "#FFFFFF",
+                "Offset": 0
+              },
+              {
+                "Color": "$accent",
+                "Offset": 1
+              }
+            ],
+            "Width": 1,
+            "Opacity": 0.6
+          }
+        ],
+        "Hover": {
+          "Scale": 1.035,
+          "Rotation": -2,
+          "Duration": 250
+        },
+        "Press": {
+          "Scale": 0.95,
+          "Rotation": 2,
+          "Duration": 120
+        }
+      }
+    },
+    {
+      "Id": "embossed-paper",
+      "Name": "纸张浮雕",
+      "Renderer": "Declarative",
+      "Effect": {
+        "Version": 1,
+        "Layers": [
+          {
+            "Kind": "Shadow",
+            "Color": "#000000",
+            "Blur": 4,
+            "X": 2,
+            "Y": 3,
+            "Opacity": 0.22
+          },
+          {
+            "Kind": "Fill",
+            "Color": "$surface"
+          },
+          {
+            "Kind": "Noise",
+            "Color": "$text",
+            "Opacity": 0.12
+          },
+          {
+            "Kind": "Stroke",
+            "Color": "$accent",
+            "Opacity": 0.25,
+            "Width": 1
+          }
+        ],
+        "Hover": {
+          "Y": -3,
+          "Duration": 200
+        },
+        "Press": {
+          "Y": 1,
+          "Scale": 0.96,
+          "Duration": 110
+        }
+      }
+    }
+  ]
+}

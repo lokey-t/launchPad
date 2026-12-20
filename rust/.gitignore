@@ -1,0 +1,2 @@
+target/
+!crates/lp-plugins/src/bin/

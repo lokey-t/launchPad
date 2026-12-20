@@ -1,0 +1,109 @@
+[workspace]
+resolver = "3"
+members = [
+    "crates/lp-core",
+    "crates/lp-platform",
+    "crates/lp-plugins",
+    "crates/lp-render",
+    "crates/lp-search",
+    "crates/lp-services",
+    "crates/launchpad",
+    "plugin-sdk/rust/lp-plugin-sdk",
+]
+
+[workspace.package]
+version = "2.0.0"
+edition = "2024"
+rust-version = "1.100"
+
+[workspace.dependencies]
+anyhow = "1.0"
+crossbeam-channel = "0.5"
+egui = { version = "0.38", default-features = false }
+egui_kittest = { version = "0.38", default-features = false }
+egui-winit = { version = "0.38", default-features = false, features = ["clipboard", "links"] }
+embed-resource = "3.0"
+image = { version = "0.25", default-features = false, features = ["png", "ico", "jpeg", "bmp", "gif"] }
+lp-core = { path = "crates/lp-core" }
+lp-plugin-sdk = { path = "plugin-sdk/rust/lp-plugin-sdk" }
+lp-plugins = { path = "crates/lp-plugins" }
+lp-platform = { path = "crates/lp-platform" }
+lp-render = { path = "crates/lp-render" }
+lp-search = { path = "crates/lp-search" }
+notify = { version = "9", default-features = false }
+lp-services = { path = "crates/lp-services" }
+memmap2 = "0.9"
+parking_lot = "0.12"
+pinyin = "0.10"
+raw-window-handle = "0.6"
+serde = { version = "1.0", features = ["derive"] }
+serde_json = { version = "1.0", features = ["preserve_order"] }
+sha2 = "0.10"
+thiserror = "2.0"
+time = { version = "0.3", features = ["formatting", "parsing", "serde"] }
+tiny-skia = { version = "0.12", default-features = false, features = ["std"] }
+tray-icon = { version = "0.28", default-features = false }
+unicode-normalization = "0.1"
+uuid = { version = "1.0", features = ["v4"] }
+ureq = { version = "3", default-features = false, features = ["native-tls", "gzip"] }
+webview2-com = "0.39"
+# webview2-com 0.39 exposes HWND and IUnknown from windows 0.62.
+windows-webview = { package = "windows", version = "0.62" }
+windows = { version = "0.101", features = [
+    "Graphics_Effects",
+    "System",
+    "UI_Composition_Desktop",
+    "Win32_System_WinRT_Composition",
+    "Win32_System_WinRT_Graphics_Direct2D",
+    "Win32_Foundation",
+    "Win32_Graphics_Direct3D",
+    "Win32_Graphics_Direct3D10",
+    "Win32_Graphics_Direct3D11",
+    "Win32_Graphics_Direct3D_Fxc",
+    "Win32_Graphics_DirectComposition",
+    "Win32_Graphics_Dwm",
+    "Win32_Graphics_Dxgi",
+    "Win32_Graphics_Dxgi_Common",
+    "Win32_Graphics_Gdi",
+    "Win32_Media_MediaFoundation",
+    "Win32_Security",
+    "Win32_Security_Authorization",
+    "Win32_Storage_FileSystem",
+    "Win32_System_Com",
+    "Win32_System_Com_StructuredStorage",
+    "Win32_System_DataExchange",
+    "Win32_System_Environment",
+    "Win32_System_IO",
+    "Win32_System_JobObjects",
+    "Win32_System_LibraryLoader",
+    "Win32_System_Memory",
+    "Win32_System_Ole",
+    "Win32_System_Pipes",
+    "Win32_System_ProcessStatus",
+    "Win32_System_Registry",
+    "Win32_System_SystemInformation",
+    "Win32_System_SystemServices",
+    "Win32_System_TaskScheduler",
+    "Win32_System_Threading",
+    "Win32_System_Variant",
+    "Win32_System_WindowsProgramming",
+    "Win32_UI_Controls",
+    "Win32_UI_HiDpi",
+    "Win32_UI_Input_KeyboardAndMouse",
+    "Win32_UI_Shell",
+    "Win32_UI_Shell_Common",
+    "Win32_UI_WindowsAndMessaging",
+] }
+windows-core = "0.101"
+windows-collections = "0.101"
+windows-numerics = "0.101"
+winit = { version = "0.30", default-features = false, features = ["rwh_06"] }
+xxhash-rust = { version = "0.8", features = ["xxh3"] }
+zip = { version = "9.9", default-features = false, features = ["deflate-flate2-zlib-rs"] }
+
+[profile.release]
+lto = "fat"
+codegen-units = 1
+panic = "abort"
+strip = true
+opt-level = 3

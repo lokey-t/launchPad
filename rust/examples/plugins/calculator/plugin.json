@@ -1,0 +1,20 @@
+{
+  "id": "sample.calculator",
+  "name": "Calculator / 计算器",
+  "version": "1.0.0",
+  "apiVersion": 2,
+  "author": "LaunchPad examples",
+  "description": "Type = followed by arithmetic / 输入 = 后跟算式，例如 = 12 * 3",
+  "runtime": "native",
+  "executable": "Calculator.exe",
+  "lifetime": "session",
+  "icon": "icon.svg",
+  "searchPrefix": "=",
+  "permissions": ["clipboard.write"],
+  "commands": [
+    { "id": "copy", "title": "Calculator help / 计算器用法", "context": false }
+  ],
+  "settings": [
+    { "key": "digits", "title": "Decimal places (0–10) / 小数位数（0–10）", "default": "4" }
+  ]
+}
